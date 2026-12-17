@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { BRANDS, POOLS, brandsInPool, type PoolKey } from "@/config/catalog";
-import { ADDONS, BUNDLES, GIFT_AMOUNTS, GIFT_FEES, type AddonKey } from "@/config/pricing";
+import { GIFT_AMOUNTS, GIFT_FEES } from "@/config/pricing";
+import { UpsellBoard } from "@/components/upsell-cards";
 import { isLastMinuteSeason } from "@/domain/schedule";
 import { formatDollars } from "@/domain/money";
 import { ScratchSurface, coverPoints } from "@/components/scratch-surface";
@@ -11,29 +12,6 @@ import { ScratchSurface, coverPoints } from "@/components/scratch-surface";
 type Phase = "foil" | "sock" | "reveal";
 
 const SEND_HREF = "/send/amount";
-
-const ADDON_PITCH: Record<AddonKey, { name: string; pitch: string }> = {
-  fake_out: {
-    name: "Fake-out scratch",
-    pitch: "They scratch first and think they got “One (1) Used Sock,” then the real card drops.",
-  },
-  song: {
-    name: "Song about them",
-    pitch: "A custom track featuring their name and inside jokes.",
-  },
-  announcer: {
-    name: "Hype announcer",
-    pitch: "An over-the-top intro that calls their name before the reveal.",
-  },
-  trailer: {
-    name: "Movie trailer",
-    pitch: "A dramatic blockbuster trailer starring them.",
-  },
-  pet: {
-    name: "Pet delivers it",
-    pitch: "Upload a pet photo and the pet hands over the surprise.",
-  },
-};
 
 function readUtm(): Record<string, string> {
   const params = new URLSearchParams(window.location.search);
@@ -186,39 +164,7 @@ function Upgrades() {
     <section className="landing-block" id="upgrades">
       <p className="kicker">Make it unforgettable</p>
       <h2>The upgrades</h2>
-      <p className="lede">All optional. Nothing is added until you tap it in checkout. Removing one never raises the price.</p>
-      <div className="addon-list" style={{ marginTop: 14 }}>
-        {(Object.keys(ADDONS) as AddonKey[]).map((key) => (
-          <article className="addon-card" key={key}>
-            <div>
-              <h3>{ADDON_PITCH[key].name}</h3>
-              <p>{ADDON_PITCH[key].pitch}</p>
-            </div>
-            <strong>{formatDollars(ADDONS[key])}</strong>
-          </article>
-        ))}
-      </div>
-      <div className="bundle-list" style={{ marginTop: 14 }}>
-        <article className="info-card">
-          <p className="kicker">Classic</p>
-          <strong>{formatDollars(BUNDLES.classic.price)}</strong>
-          <p>No add-ons. Just the scratch and the card.</p>
-        </article>
-        <article className="info-card">
-          <p className="ribbon">Recommended</p>
-          <h3>Party</h3>
-          <strong>{formatDollars(BUNDLES.party.price)}</strong>
-          <p>Fake-out, song, and announcer.</p>
-        </article>
-        <article className="info-card">
-          <p className="kicker">Legend</p>
-          <strong>{formatDollars(BUNDLES.legend.price)}</strong>
-          <p>All five. Without a pet photo, Legend is {formatDollars(BUNDLES.legend.priceNoPet)}.</p>
-        </article>
-      </div>
-      <p className="fine" style={{ textAlign: "left", marginTop: 10 }}>
-        Nothing is pre-selected. You choose in the send flow.
-      </p>
+      <UpsellBoard mode="show" />
     </section>
   );
 }

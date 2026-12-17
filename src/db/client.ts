@@ -15,7 +15,12 @@ async function openAppDatabase(): Promise<Sql> {
 }
 
 export function getDb(): Promise<Sql> {
-  if (!globalForDb.scratchGiftDb) globalForDb.scratchGiftDb = openAppDatabase();
+  if (!globalForDb.scratchGiftDb) {
+    globalForDb.scratchGiftDb = openAppDatabase().catch((error: unknown) => {
+      globalForDb.scratchGiftDb = undefined;
+      throw error;
+    });
+  }
   return globalForDb.scratchGiftDb;
 }
 

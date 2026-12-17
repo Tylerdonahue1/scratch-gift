@@ -4,9 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BRANDS, OCCASIONS, POOLS, PRIMARY_OCCASIONS, STARTER_NOTES, brandsInPool, type PoolKey } from "@/config/catalog";
-import { ADDON_LABELS, ADDONS, BUNDLES, GIFT_AMOUNTS, GIFT_FEES, type AddonKey } from "@/config/pricing";
+import { BUNDLES, GIFT_AMOUNTS, GIFT_FEES, isGiftCents, type AddonKey } from "@/config/pricing";
+import { addonsForBundle, priceSelection } from "@/domain/pricing";
 import { formatDollars } from "@/domain/money";
 import { StripePay } from "@/components/stripe-pay";
+import { draftHasProgress, recallDraft, rememberDraft, type RememberedDraft } from "@/components/draft-memory";
+import { UpsellBoard } from "@/components/upsell-cards";
 
 export type SendStep = "amount" | "who" | "cart" | "quick" | "extras" | "pick" | "when";
 
@@ -86,7 +89,62 @@ function mergeLocal(current: DraftShape | null, patch: Record<string, unknown>):
   if (typeof patch.buyerEmail === "string") state.buyerEmail = patch.buyerEmail;
   if (Array.isArray(patch.exclusions)) state.exclusions = patch.exclusions as string[];
   if (Array.isArray(patch.addons)) state.addons = patch.addons as string[];
-  return { ...current, state, error: null };
+  if (patch.bundle === "classic" || patch.bundle === "party" || patch.bundle === "legend") {
+    state.addons = addonsForBundle(patch.bundle, state.hasPetPhoto);
+  }
+  if (typeof patch.hasPetPhoto === "boolean") state.hasPetPhoto = patch.hasPetPhoto;
+  const price = state.amountCents && isGiftCents(state.amountCents) ? priceSelection(state.amountCents, state.addons as AddonKey[]) : null;
+  rememberDraft(state);
+  return {
+    ...current,
+    state,
+    price: price
+      ? {
+          giftCents: price.giftCents,
+          feeCents: price.feeCents,
+          addonCents: price.addonCents,
+          totalCents: price.totalCents,
+          bundleLabel: price.bundleLabel,
+        }
+      : current.price,
+    error: null,
+  };
+}
+
+function localDraft(remembered: RememberedDraft): DraftShape {
+  const amount = remembered.amountCents && isGiftCents(remembered.amountCents) ? remembered.amountCents : null;
+  const addons = (remembered.addons ?? []).filter((key): key is AddonKey => (["fake_out", "song", "announcer", "trailer", "pet"] as string[]).includes(key));
+  const price = amount ? priceSelection(amount, addons) : null;
+  return {
+    id: "local",
+    state: {
+      amountCents: amount,
+      recipientFirstName: remembered.recipientFirstName ?? "",
+      giverName: remembered.giverName ?? "",
+      occasion: remembered.occasion ?? "just_because",
+      note: remembered.note ?? "",
+      poolKey: remembered.poolKey ?? null,
+      exactBrandSlug: remembered.exactBrandSlug ?? null,
+      exclusions: remembered.exclusions ?? [],
+      addons,
+      buyerEmail: remembered.buyerEmail ?? null,
+      openAt: remembered.openAt ?? null,
+      hasPetPhoto: Boolean(remembered.hasPetPhoto),
+      photoConsent: Boolean(remembered.photoConsent),
+      recipientTz: remembered.recipientTz ?? "America/Los_Angeles",
+    },
+    price: price
+      ? {
+          giftCents: price.giftCents,
+          feeCents: price.feeCents,
+          addonCents: price.addonCents,
+          totalCents: price.totalCents,
+          bundleLabel: price.bundleLabel,
+        }
+      : null,
+    brandsLeft: 0,
+    error: null,
+  };
 }
 
 function message(code: string | null): string | null {
@@ -151,17 +209,40 @@ export function Buyer({ step }: { step: SendStep }) {
   useEffect(() => {
     const id = ++revision.current;
     async function load() {
-      const current = await fetch("/api/draft").then((response) => response.json() as Promise<{ draft: DraftShape | null }>);
+      const remembered = recallDraft();
+      let server: DraftShape | null = null;
+      try {
+        const response = await fetch("/api/draft");
+        if (response.ok) {
+          const payload = (await response.json()) as { draft: DraftShape | null };
+          server = payload.draft;
+        }
+      } catch {
+        server = null;
+      }
       if (id !== revision.current) return;
-      if (current.draft) {
-        setDraft(current.draft);
+      if (server && draftHasProgress(server.state)) {
+        setDraft(server);
+        rememberDraft(server.state);
+        return;
+      }
+      if (remembered && draftHasProgress(remembered)) {
+        const restored = await postJson("/api/draft", { patch: remembered });
+        if (id !== revision.current) return;
+        const next = restored.body.draft as DraftShape | undefined;
+        if (restored.ok && next) {
+          setDraft(next);
+          rememberDraft(next.state);
+          return;
+        }
+        setDraft(localDraft(remembered));
         return;
       }
       const stored = sessionStorage.getItem("sg_utm");
       const utm = stored ? (JSON.parse(stored) as Record<string, string>) : {};
       const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const created = await postJson("/api/draft", { patch: { utm, recipientTz: zone } });
-      if (id === revision.current) setDraft(created.body.draft as DraftShape);
+      if (id === revision.current && created.body.draft) setDraft(created.body.draft as DraftShape);
     }
     void load();
   }, []);
@@ -171,11 +252,26 @@ export function Buyer({ step }: { step: SendStep }) {
     const run = saveQueue.current.then(async () => {
       const id = ++revision.current;
       const result = await postJson("/api/draft", { patch });
-      const next = result.body.draft as DraftShape;
-      if (id !== revision.current) return next;
-      setDraft(next);
-      setError(message(next?.error ?? null));
-      return next;
+      const next = result.body.draft as DraftShape | undefined;
+      if (id !== revision.current) return next ?? localDraft(recallDraft() ?? {});
+      if (result.ok && next) {
+        setDraft(next);
+        rememberDraft(next.state);
+        setError(message(next.error ?? null));
+        return next;
+      }
+      const remembered = recallDraft();
+      if (remembered && draftHasProgress(remembered)) {
+        const restored = await postJson("/api/draft", { patch: remembered });
+        const recovered = restored.body.draft as DraftShape | undefined;
+        if (restored.ok && recovered) {
+          setDraft(recovered);
+          rememberDraft(recovered.state);
+          return recovered;
+        }
+      }
+      setError("That didn't save. Your choices are still on this phone.");
+      return localDraft(remembered ?? {});
     });
     saveQueue.current = run.then(
       () => undefined,
@@ -219,7 +315,9 @@ export function Buyer({ step }: { step: SendStep }) {
           ) : null}
           <div className="stack" style={{ marginTop: 16 }}>
             {step === "amount" || step === "quick" ? <AmountChoices state={state} onSave={save} /> : null}
-            {step === "amount" ? <Pools state={state} brandsLeft={draft?.brandsLeft ?? 0} onSave={save} /> : null}
+            {step === "amount" ? (
+            <Pools state={state} brandsLeft={draft?.brandsLeft ?? 0} onSave={save} highlight={Boolean(state?.amountCents) && !state?.poolKey && !state?.exactBrandSlug} />
+          ) : null}
             {step === "amount" || step === "extras" ? <Bundles state={state} onSave={save} singles={step === "extras"} /> : null}
             {step === "pick" ? <BrandWall state={state} onSave={save} /> : null}
             {step === "who" || step === "quick" ? <Names state={state} onSave={save} /> : null}
@@ -235,14 +333,50 @@ export function Buyer({ step }: { step: SendStep }) {
         </div>
         <div className="dock">
           <Total price={price} />
+          {step === "amount" && !readyForNames ? (
+            <p className="dock-hint" role="status">
+              {state?.amountCents
+                ? `Pick a pool to continue. ${price ? formatDollars(price.totalCents) : "This total"} is the card so far. A pool is still required.`
+                : "Pick $25, $50, or $100 to start."}
+            </p>
+          ) : null}
+          {step === "who" && !readyForPay ? (
+            <p className="dock-hint" role="status">
+              Add both first names to continue.
+            </p>
+          ) : null}
           {step === "amount" ? (
-            <button className="btn btn-block" type="button" data-testid="next" disabled={!readyForNames} onClick={() => router.push("/send/who")}>
-              Next: names
+            <button
+              className="btn btn-block"
+              type="button"
+              data-testid="next"
+              disabled={!readyForNames}
+              onClick={() => {
+                if (!readyForNames) {
+                  document.getElementById(state?.amountCents ? "send-pools" : "send-amounts")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  return;
+                }
+                router.push("/send/who");
+              }}
+            >
+              {readyForNames ? "Next: names" : state?.amountCents ? "Pick a pool" : "Pick an amount"}
             </button>
           ) : null}
           {step === "who" ? (
-            <button className="btn btn-block" type="button" data-testid="next" disabled={!readyForPay} onClick={() => router.push("/send/cart")}>
-              Next: review
+            <button
+              className="btn btn-block"
+              type="button"
+              data-testid="next"
+              disabled={!readyForPay}
+              onClick={() => {
+                if (!readyForPay) {
+                  document.getElementById("send-names")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  return;
+                }
+                router.push("/send/cart");
+              }}
+            >
+              {readyForPay ? "Next: review" : "Add both names"}
             </button>
           ) : null}
           {step === "extras" || step === "pick" || step === "when" ? (
@@ -302,7 +436,7 @@ function Total({ price }: { price: PriceShape | null }) {
 
 function AmountChoices({ state, onSave }: { state: DraftShape["state"] | undefined; onSave: (patch: Record<string, unknown>) => Promise<DraftShape> }) {
   return (
-    <div className="grid-3">
+    <div className="grid-3" id="send-amounts">
       {GIFT_AMOUNTS.map((cents) => (
         <button
           key={cents}
@@ -331,17 +465,19 @@ function AmountChoices({ state, onSave }: { state: DraftShape["state"] | undefin
 function Pools({
   state,
   brandsLeft,
+  highlight,
   onSave,
 }: {
   state: DraftShape["state"] | undefined;
   brandsLeft: number;
+  highlight?: boolean;
   onSave: (patch: Record<string, unknown>) => Promise<DraftShape>;
 }) {
   const pool = state?.poolKey;
   const brands = pool ? brandsInPool(pool as PoolKey) : [];
   const [guard, setGuard] = useState<string | null>(null);
   return (
-    <div className="stack">
+    <div className={highlight ? "stack nudge" : "stack"} id="send-pools">
       <p className="lede">Pick a pool worth exactly the amount you chose. US only.</p>
       <div className="grid-2">
         {POOLS.map((item) => (
@@ -467,46 +603,20 @@ function Bundles({
   }
 
   return (
-    <div className="stack">
-      <p className="lede">Extras are optional. Nothing is added until you tap. Removing one never raises the price.</p>
-      <button className="bundle" type="button" aria-pressed={chosen === "classic"} onClick={() => bundle("classic")}>
-        <b>Classic</b>
-        <strong>$0</strong>
-        <p>Just the scratch. The card and the foil.</p>
-      </button>
-      <button className="bundle" type="button" aria-pressed={chosen === "party"} onClick={() => bundle("party")}>
-        <span className="ribbon">Recommended</span>
-        <strong>{formatDollars(BUNDLES.party.price)}</strong>
-        <b style={{ gridColumn: "1 / -1" }}>Party</b>
-        <p>Sock fake-out, a song, and an announcer. Ready a few minutes after you pay.</p>
-      </button>
-      <button className="bundle" type="button" aria-pressed={chosen === "legend"} onClick={() => bundle("legend")}>
-        <b>Legend</b>
-        <strong>{formatDollars(BUNDLES.legend.price)}</strong>
-        <p>
-          Everything in Party, plus a trailer and your pet. No pet photo? The pet stays off and Legend is {formatDollars(BUNDLES.legend.priceNoPet)}.
-        </p>
-      </button>
-      {singles ? (
-        <div className="row">
-          {(Object.keys(ADDONS) as AddonKey[]).map((key) => (
-            <button
-              key={key}
-              className="choice"
-              type="button"
-              aria-pressed={selected.has(key)}
-              onClick={() => {
-                setPicked(null);
-                const next = selected.has(key) ? [...selected].filter((item) => item !== key) : [...selected, key];
-                void onSave(key === "pet" ? { addons: next, hasPetPhoto: true, photoConsent: true } : { addons: next });
-              }}
-            >
-              {ADDON_LABELS[key]} · {formatDollars(ADDONS[key])}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
+    <UpsellBoard
+      mode="choose"
+      chosen={chosen}
+      hasPetPhoto={Boolean(state?.hasPetPhoto)}
+      recipientName={state?.recipientFirstName}
+      onBundle={(name) => bundle(name)}
+      singles={singles}
+      selectedAddons={selected}
+      onToggle={(key) => {
+        setPicked(null);
+        const next = selected.has(key) ? [...selected].filter((item) => item !== key) : [...selected, key];
+        void onSave(key === "pet" ? { addons: next, hasPetPhoto: true, photoConsent: true } : { addons: next });
+      }}
+    />
   );
 }
 
@@ -516,7 +626,7 @@ function Names({ state, onSave }: { state: DraftShape["state"] | undefined; onSa
   const who = state?.recipientFirstName?.trim() || "They";
   return (
     <div className="stack">
-      <div className="name-row">
+      <div className="name-row" id="send-names">
         <label className="field">
           <span>Their first name</span>
           <input
@@ -710,7 +820,14 @@ async function pay(
 ) {
   setBusy(true);
   setError(null);
-  const quoted = await postJson("/api/quote", { buyerEmail: email });
+  let quoted = await postJson("/api/quote", { buyerEmail: email });
+  if (!quoted.ok) {
+    const remembered = recallDraft();
+    if (remembered && draftHasProgress(remembered)) {
+      const restored = await postJson("/api/draft", { patch: { ...remembered, buyerEmail: email } });
+      if (restored.ok) quoted = await postJson("/api/quote", { buyerEmail: email });
+    }
+  }
   if (!quoted.ok) {
     setBusy(false);
     setError(message(String(quoted.body.error ?? "bad_quote")));
