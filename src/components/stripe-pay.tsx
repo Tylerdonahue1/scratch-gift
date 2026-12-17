@@ -18,7 +18,7 @@ function CardForm() {
     <div className="stack">
       <ExpressCheckoutElement onConfirm={() => void pay()} />
       <PaymentElement />
-      <button className="btn" type="button" onClick={() => void pay()}>
+      <button className="btn btn-block" type="button" onClick={() => void pay()}>
         Pay with card
       </button>
     </div>

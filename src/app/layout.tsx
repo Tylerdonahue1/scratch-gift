@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Caveat, DM_Mono, Fraunces } from "next/font/google";
 import "./globals.css";
 
@@ -8,6 +8,13 @@ const mono = DM_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--
 const note = Caveat({ subsets: ["latin"], variable: "--font-note" });
 
 const giftLinkBase = process.env.GIFT_LINK_BASE_URL;
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#140e18",
+};
 
 export const metadata: Metadata = {
   ...(giftLinkBase ? { metadataBase: new URL(giftLinkBase) } : {}),
