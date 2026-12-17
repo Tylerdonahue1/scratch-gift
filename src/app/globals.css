@@ -753,6 +753,123 @@ h2 {
 
 .linkish { text-underline-offset: 3px; }
 
+.app.landing { background: var(--night); }
+.landing-screen h1 { font-size: clamp(40px, 11vw, 58px); margin-top: 8px; }
+.landing-block { margin-top: 48px; }
+.landing-block h2 { font-size: clamp(32px, 8vw, 42px); margin: 6px 0 10px; }
+.hero-grid { display: flex; flex-direction: column; }
+.hero-copy { display: contents; }
+.hero-card { order: 2; margin-top: 16px; }
+.hero-actions { order: 3; display: grid; gap: 4px; margin-top: 8px; }
+.hero-card .foil-card,
+.hero-card .foil-under,
+.hero-card .foil-hint { min-height: 292px; }
+.hero-card .sock-face { min-height: 292px; }
+
+.step-list, .addon-list, .bundle-list, .price-list, .pool-list, .faq-list { display: grid; gap: 10px; }
+.step-card, .addon-card, .info-card, .price-card, .pool-card {
+  border-radius: 22px;
+  border: 1px solid rgba(246, 240, 230, 0.14);
+  background: rgba(246, 240, 230, 0.04);
+  padding: 16px;
+}
+.step-card { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.step-num {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ember);
+  color: var(--ink);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.step-card h3, .addon-card h3, .info-card h3, .pool-card h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.step-card p, .addon-card p, .info-card p, .pool-card p, .price-card p { margin: 0; color: var(--muted); line-height: 1.4; }
+.addon-card { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.addon-card strong, .price-card strong, .info-card strong {
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 28px;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  color: var(--cream);
+}
+.price-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.price-card { display: grid; gap: 4px; align-content: start; padding: 14px 10px; text-align: center; }
+.price-card strong { font-size: clamp(26px, 7vw, 36px); }
+.price-card .kicker { justify-self: center; }
+.trust {
+  margin-top: 12px;
+  border-radius: 18px;
+  padding: 14px 16px;
+  background: rgba(255, 90, 54, 0.12);
+  color: var(--cream);
+  font-weight: 650;
+  line-height: 1.35;
+}
+.brand-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.brand-chips span {
+  border: 1px solid rgba(246, 240, 230, 0.2);
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-size: 13px;
+  color: var(--cream);
+}
+.faq { border-top: 1px solid rgba(246, 240, 230, 0.14); }
+.faq summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; margin-left: auto; color: var(--candle); font-size: 22px; }
+.faq[open] summary::after { content: "–"; }
+.faq p { margin: 0 0 14px; color: var(--muted); line-height: 1.45; }
+.ad-sticky {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--night) 92%, transparent);
+  border-top: 1px solid rgba(246, 240, 230, 0.12);
+  backdrop-filter: blur(16px);
+}
+.ad-sticky-inner { width: min(100%, 440px); margin: 0 auto; }
+.landing-screen.has-sticky { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+
+@media (min-width: 840px) {
+  .app.landing { background: var(--night); }
+  .app.landing .screen {
+    width: min(100%, 860px);
+    margin: 0 auto;
+    min-height: 100dvh;
+    border-radius: 0;
+    box-shadow: none;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+  .hero-copy { display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+  .hero-grid { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 36px; align-items: center; }
+  .hero-card, .hero-actions { order: 0; margin-top: 0; }
+  .step-list, .addon-list { grid-template-columns: 1fr 1fr; }
+  .bundle-list, .pool-list { grid-template-columns: 1fr 1fr; }
+  .step-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .step-card { grid-template-columns: 1fr; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation: none !important;
