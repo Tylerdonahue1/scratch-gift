@@ -1,0 +1,206 @@
+:root {
+  --ink: #16131c;
+  --paper: #f5eee3;
+  --ember: #ff5a36;
+  --candle: #ffc27a;
+  --line: rgba(22, 19, 28, 0.14);
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--font-body), "Avenir Next", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--paper); color: var(--ink); }
+a { color: inherit; }
+button, input, textarea { font: inherit; }
+button { cursor: pointer; }
+
+.grain {
+  position: relative;
+}
+.grain::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0.22;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.18) 0.6px, transparent 0.6px);
+  background-size: 3px 3px;
+}
+
+.screen {
+  width: min(100%, 430px);
+  margin: 0 auto;
+  min-height: 100vh;
+  padding: 22px 20px 128px;
+}
+
+.dark {
+  background: var(--ink);
+  color: var(--paper);
+  min-height: 100vh;
+}
+
+.kicker {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+h1 {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-weight: 560;
+  font-size: 64px;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  margin: 8px 0 12px;
+}
+
+h2 {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-weight: 560;
+  font-size: 42px;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  margin: 8px 0 14px;
+}
+
+.lede { font-size: 18px; line-height: 1.35; max-width: 28ch; }
+
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.stack { display: grid; gap: 10px; }
+
+.choice, .btn, .btn-ghost {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  padding: 12px 16px;
+  min-height: 48px;
+}
+.choice[aria-pressed="true"], .btn {
+  background: var(--ember);
+  color: var(--ink);
+  border-color: transparent;
+  font-weight: 700;
+}
+.btn:disabled, .choice:disabled { opacity: 0.45; }
+.btn-ghost { background: transparent; }
+
+.dock {
+  position: sticky;
+  bottom: 0;
+  margin: 24px -20px -128px;
+  padding: 14px 20px 22px;
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.dark .dock { background: color-mix(in srgb, var(--ink) 92%, transparent); }
+
+.total { display: grid; gap: 2px; font-size: 13px; }
+.total strong { font-family: var(--font-fraunces), Georgia, serif; font-size: 28px; }
+
+.foil {
+  position: relative;
+  border-radius: 28px;
+  min-height: 280px;
+  overflow: hidden;
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.45), transparent 32%),
+    linear-gradient(200deg, #ff5a36 0%, #ffc27a 28%, #f5eee3 48%, #8d7cff 72%, #16131c 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+.foil canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+.prize {
+  min-height: 280px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 28px;
+}
+.prize strong {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 48px;
+  line-height: 0.9;
+}
+.tile {
+  border-radius: 18px;
+  padding: 18px;
+  min-height: 92px;
+  display: grid;
+  align-content: end;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 28px;
+}
+.field {
+  display: grid;
+  gap: 6px;
+}
+.field span { font-family: var(--font-mono), ui-monospace, monospace; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+.field input, .field textarea {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  padding: 10px 0;
+  border-radius: 0;
+}
+.note {
+  font-family: var(--font-note), "Segoe Script", cursive;
+  font-size: 28px;
+  line-height: 1.15;
+}
+.card {
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 14px;
+}
+.stamp {
+  display: inline-block;
+  border: 3px solid var(--ember);
+  color: var(--ember);
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 42px;
+  padding: 4px 10px;
+  transform: rotate(-8deg);
+}
+.error { color: var(--ember); font-size: 14px; }
+.skip {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  background: transparent;
+  color: inherit;
+  border: none;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 22px;
+  letter-spacing: 0.08em;
+}
+.wordmark { font-family: var(--font-mono), ui-monospace, monospace; letter-spacing: 0.18em; text-transform: lowercase; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
