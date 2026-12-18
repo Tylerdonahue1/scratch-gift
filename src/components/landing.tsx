@@ -263,7 +263,9 @@ export function Landing() {
   const [phase, setPhase] = useState<Phase>("foil");
   const [cleared, setCleared] = useState(0);
   const [pastHero, setPastHero] = useState(false);
+  const [closeVisible, setCloseVisible] = useState(false);
   const heroRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLElement>(null);
   const moved = useRef(false);
   const late = useSyncExternalStore(
     () => () => undefined,
@@ -298,6 +300,16 @@ export function Landing() {
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    const node = closeRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setCloseVisible(Boolean(entry?.isIntersecting));
+    }, { threshold: 0.5 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   function reveal() {
     if (moved.current) return;
     moved.current = true;
@@ -309,19 +321,33 @@ export function Landing() {
 
   return (
     <main className="app dark landing">
-      <div className={pastHero ? "screen landing-screen has-sticky" : "screen landing-screen"}>
+      <div className={pastHero && !closeVisible ? "screen landing-screen has-sticky" : "screen landing-screen"}>
         <header className="topbar">
           <p className="wordmark">scratch·gift</p>
           <p className="kicker">{late ? "Too late to ship? Send a scratch." : "No app · text a link"}</p>
         </header>
         <section className="hero-grid" ref={heroRef}>
           <div className="hero-copy">
-            <h1>
-              Send a scratch-off <em>gift card.</em>
-            </h1>
-            <p className="lede">
-              Text them a private link. They scratch the foil on their phone and claim a real code. You pick $25, $50, or $100. That amount is guaranteed. The brand is the surprise.
-            </p>
+            {phase === "sock" ? (
+              <>
+                <h1>Kidding.</h1>
+                <p className="lede">That is the $6 fake-out. One more scratch and the real sample shows.</p>
+              </>
+            ) : phase === "reveal" ? (
+              <>
+                <h1>There it is.</h1>
+                <p className="lede">A real gift is worth the amount you pick. Only the brand is the surprise.</p>
+              </>
+            ) : (
+              <>
+                <h1>
+                  Send a scratch-off <em>gift card.</em>
+                </h1>
+                <p className="lede">
+                  Text them a private link. They scratch the foil on their phone and claim a real code. You pick $25, $50, or $100. That amount is guaranteed. The brand is the surprise.
+                </p>
+              </>
+            )}
             <div className="hero-actions">
               <Link className="btn btn-block" href={SEND_HREF} data-testid="send-one">
                 Send one · from $40
@@ -333,7 +359,6 @@ export function Landing() {
           </div>
           <div className="hero-card">
             <SampleCard phase={phase} hintOpacity={hintOpacity} onReveal={reveal} onProgress={setCleared} />
-            {phase === "sock" ? <p className="fine" style={{ marginTop: 8 }}>That was the optional fake-out ($6). Scratch again for the sample reveal.</p> : null}
             {phase !== "reveal" ? (
               <button className="btn-text" type="button" onClick={() => reveal()}>
                 Or tap to reveal
@@ -344,16 +369,18 @@ export function Landing() {
                 Scratch again
               </button>
             ) : null}
-            <button
-              className="skip"
-              type="button"
-              onClick={() => {
-                void coverPoints();
-                setPhase("reveal");
-              }}
-            >
-              Skip the demo
-            </button>
+            {phase === "foil" ? (
+              <button
+                className="skip"
+                type="button"
+                onClick={() => {
+                  void coverPoints();
+                  setPhase("reveal");
+                }}
+              >
+                Skip the demo
+              </button>
+            ) : null}
           </div>
         </section>
         <HowItWorks />
@@ -361,7 +388,7 @@ export function Landing() {
         <Pricing />
         <BrandPools />
         <Faq />
-        <section className="landing-block" id="send">
+        <section className="landing-block" id="send" ref={closeRef}>
           <p className="kicker">Ready</p>
           <h2>Send one they have to scratch.</h2>
           <p className="lede">You will have a private link as soon as checkout finishes. Text it. They do the rest.</p>
@@ -370,7 +397,7 @@ export function Landing() {
           </Link>
         </section>
       </div>
-      {pastHero ? (
+      {pastHero && !closeVisible ? (
         <div className="ad-sticky">
           <div className="ad-sticky-inner">
             <Link className="btn btn-block" href={SEND_HREF}>

@@ -94,8 +94,9 @@ export function ManagePanel({ token, initial, qrDataUrl }: { token: string; init
             <p className="kicker">{view.status}</p>
           </header>
           <h1>It&apos;s ready.</h1>
-          <p className="lede">
-            {view.recipientFirstName}, from {view.giverName}. {formatDollars(view.amountCents)} · {view.poolLabel}.
+          <p className="lede">Text this to {view.recipientFirstName}. It stays sealed until they open it.</p>
+          <p className="fine" style={{ textAlign: "left", marginTop: 8 }}>
+            {formatDollars(view.amountCents)} · {view.poolLabel} · from {view.giverName}
           </p>
           <p className="fine" style={{ textAlign: "left", marginTop: 8 }}>
             {view.openLabel}
@@ -166,13 +167,13 @@ export function ManagePanel({ token, initial, qrDataUrl }: { token: string; init
           </div>
           {view.replayUrl ? (
             <p className="fine" style={{ textAlign: "left" }}>
-              Spoiler-free replay: {view.replayUrl}
+              <a href={view.replayUrl}>Spoiler-free replay</a>
             </p>
           ) : null}
         </div>
         <div className="dock">
           <button className="btn btn-block" type="button" onClick={() => void shareLink()}>
-            Share link
+            Text it to {view.recipientFirstName}
           </button>
           <button className="btn-ghost btn-block" type="button" onClick={() => void copyLink()}>
             {copied ? "Copied" : "Copy link"}

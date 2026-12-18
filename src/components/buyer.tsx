@@ -336,13 +336,15 @@ export function Buyer({ step }: { step: SendStep }) {
           {step === "amount" && !readyForNames ? (
             <p className="dock-hint" role="status">
               {state?.amountCents
-                ? `Pick a pool to continue. ${price ? formatDollars(price.totalCents) : "This total"} is the card so far. A pool is still required.`
+                ? "Pick a pool to continue. The total is only the card so far."
                 : "Pick $25, $50, or $100 to start."}
             </p>
           ) : null}
           {step === "who" && !readyForPay ? (
             <p className="dock-hint" role="status">
-              Add both first names to continue.
+              {!state?.recipientFirstName?.trim() || !state?.giverName?.trim()
+                ? "Add both first names to continue."
+                : "Go back and pick an amount and a pool first."}
             </p>
           ) : null}
           {step === "amount" ? (
@@ -376,7 +378,7 @@ export function Buyer({ step }: { step: SendStep }) {
                 router.push("/send/cart");
               }}
             >
-              {readyForPay ? "Next: review" : "Add both names"}
+              {readyForPay ? "Next: review" : !state?.recipientFirstName?.trim() || !state?.giverName?.trim() ? "Add both names" : "Pick a pool first"}
             </button>
           ) : null}
           {step === "extras" || step === "pick" || step === "when" ? (
@@ -477,15 +479,16 @@ function Pools({
   const brands = pool ? brandsInPool(pool as PoolKey) : [];
   const [guard, setGuard] = useState<string | null>(null);
   return (
-    <div className={highlight ? "stack nudge" : "stack"} id="send-pools">
+    <div className="stack" id="send-pools">
       <p className="lede">Pick a pool worth exactly the amount you chose. US only.</p>
-      <div className="grid-2">
+      <div className={highlight ? "grid-2 nudge" : "grid-2"}>
         {POOLS.map((item) => (
           <button
             key={item.key}
             className="pool"
             type="button"
             data-testid={`pool-${item.key}`}
+            aria-label={item.name}
             aria-pressed={pool === item.key}
             onClick={() => {
               setGuard(null);
@@ -623,7 +626,8 @@ function Bundles({
 function Names({ state, onSave }: { state: DraftShape["state"] | undefined; onSave: (patch: Record<string, unknown>) => Promise<DraftShape> }) {
   const [more, setMore] = useState(false);
   const occasions = more ? OCCASIONS : PRIMARY_OCCASIONS;
-  const who = state?.recipientFirstName?.trim() || "They";
+  const named = state?.recipientFirstName?.trim() ?? "";
+  const noteLabel = named ? `${named} sees it before the scratch` : "They see it before the scratch";
   return (
     <div className="stack">
       <div className="name-row" id="send-names">
@@ -650,6 +654,7 @@ function Names({ state, onSave }: { state: DraftShape["state"] | undefined; onSa
           />
         </label>
       </div>
+      {named ? <p className="live-line">{named} will scratch this{state?.giverName ? ` from ${state.giverName}` : ""}.</p> : null}
       <p className="kicker">Occasion · sets the card skin</p>
       <div className="row">
         {occasions.map((item) => (
@@ -661,9 +666,17 @@ function Names({ state, onSave }: { state: DraftShape["state"] | undefined; onSa
           {more ? "Less" : "More..."}
         </button>
       </div>
+      <p className="kicker">Tap a line if the box is blank</p>
+      <div className="row">
+        {STARTER_NOTES.slice(0, 3).map((note) => (
+          <button key={note} className="choice" type="button" onClick={() => void onSave({ note })}>
+            {note}
+          </button>
+        ))}
+      </div>
       <div className="note-card">
         <label className="field">
-          <span className="field-label">Your note · {who} sees it before the scratch</span>
+          <span className="field-label">Your note · {noteLabel}</span>
           <textarea data-testid="note" className="note" maxLength={140} rows={3} value={state?.note ?? ""} onChange={(event) => void onSave({ note: event.target.value })} />
         </label>
         {state?.giverName ? <p className="sig">— {state.giverName}</p> : null}
@@ -672,13 +685,6 @@ function Names({ state, onSave }: { state: DraftShape["state"] | undefined; onSa
       <p className="fine" style={{ textAlign: "left" }}>
         Your signature is the only handwriting they see.
       </p>
-      <div className="row">
-        {STARTER_NOTES.slice(0, 3).map((note) => (
-          <button key={note} className="choice" type="button" onClick={() => void onSave({ note })}>
-            {note}
-          </button>
-        ))}
-      </div>
       <PhotoUpload />
     </div>
   );
@@ -750,6 +756,14 @@ function When({ onSave }: { onSave: (patch: Record<string, unknown>) => Promise<
   );
 }
 
+function insideLabel(state: DraftShape["state"] | undefined): string {
+  if (!state) return "pool not picked";
+  const brand = BRANDS.find((item) => item.slug === state.exactBrandSlug);
+  if (brand) return brand.displayName;
+  const pool = POOLS.find((item) => item.key === state.poolKey);
+  return pool?.name ?? "pool not picked";
+}
+
 function Review({ state, price }: { state: DraftShape["state"] | undefined; price: PriceShape | null }) {
   const who = state?.recipientFirstName && state.giverName ? `${state.recipientFirstName}, from ${state.giverName}` : "Add names";
   return (
@@ -774,7 +788,7 @@ function Review({ state, price }: { state: DraftShape["state"] | undefined; pric
       <article className="panel">
         <p className="kicker">Inside</p>
         <p>
-          {price ? formatDollars(price.giftCents) : "—"} gift card · {state?.exactBrandSlug ?? state?.poolKey ?? "pool not picked"}
+          {price ? formatDollars(price.giftCents) : "—"} gift card · {insideLabel(state)}
         </p>
         <p>Scratch card & experience · {price ? formatDollars(price.feeCents) : "—"}</p>
         <p>

@@ -361,6 +361,7 @@ h2 {
 .save-line { margin: 0; font-weight: 700; color: #8d2412; font-size: 14px; }
 .nudge { outline: 2px solid var(--ember); outline-offset: 6px; border-radius: 18px; }
 .dock-hint { margin: 0; font-size: 14px; font-weight: 700; line-height: 1.35; color: #8d2412; }
+.live-line { margin: 0; font-weight: 700; }
 .sheet-back {
   position: fixed;
   inset: 0;

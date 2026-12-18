@@ -169,9 +169,13 @@ export function RecipientFlow({ token, sealed }: { token: string; sealed: Sealed
         <div className="grow">
           <header className="topbar">
             <p className="wordmark">scratch·gift</p>
-            <button className="skip" type="button" data-testid="skip-to-card" onClick={skip}>
-              Skip to my card
-            </button>
+            {phase === "code" || phase === "wrapping" || phase === "failed" || phase === "beat" ? (
+              <span />
+            ) : (
+              <button className="skip" type="button" data-testid="skip-to-card" onClick={skip}>
+                Skip to my card
+              </button>
+            )}
           </header>
           {inApp ? <p className="banner">Open this link in Safari or Chrome. In-app browsers hide the scratch.</p> : null}
           {phase === "sealed" ? <SealedCard giver={giver} name={name} /> : null}
@@ -353,6 +357,12 @@ function Reveal({ brand, giver, experience }: { brand: Brand; giver: string; exp
   const song = experience.addons.find((addon) => addon.key === "song" && addon.status !== "failed_refunded");
   return (
     <div className="enter" style={{ position: "relative" }}>
+      <div className="confetti" aria-hidden="true">
+        <i style={{ ["--x" as string]: "-80px", ["--y" as string]: "-40px", background: "#ff5a36" }} />
+        <i style={{ ["--x" as string]: "70px", ["--y" as string]: "-60px", background: "#ffc27a" }} />
+        <i style={{ ["--x" as string]: "-40px", ["--y" as string]: "50px", background: "#f6f0e6" }} />
+        <i style={{ ["--x" as string]: "90px", ["--y" as string]: "20px", background: "#d5e4ff" }} />
+      </div>
       <p className="kicker">You got</p>
       <p className="mega">{formatDollars(brand.amountCents)}</p>
       <div className="brand-plaque holo" data-testid="reveal">
