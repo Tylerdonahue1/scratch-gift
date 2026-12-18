@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BRANDS, OCCASIONS, POOLS, PRIMARY_OCCASIONS, STARTER_NOTES, brandsInPool, type PoolKey } from "@/config/catalog";
-import { BUNDLES, GIFT_AMOUNTS, GIFT_FEES, isGiftCents, type AddonKey } from "@/config/pricing";
+import { ADDON_LABELS, BUNDLES, GIFT_AMOUNTS, GIFT_FEES, isGiftCents, type AddonKey } from "@/config/pricing";
 import { addonsForBundle, priceSelection } from "@/domain/pricing";
 import { formatDollars } from "@/domain/money";
 import { StripePay } from "@/components/stripe-pay";
@@ -88,11 +88,14 @@ function mergeLocal(current: DraftShape | null, patch: Record<string, unknown>):
   if (typeof patch.occasion === "string") state.occasion = patch.occasion;
   if (typeof patch.buyerEmail === "string") state.buyerEmail = patch.buyerEmail;
   if (Array.isArray(patch.exclusions)) state.exclusions = patch.exclusions as string[];
-  if (Array.isArray(patch.addons)) state.addons = patch.addons as string[];
+  if (typeof patch.hasPetPhoto === "boolean") state.hasPetPhoto = patch.hasPetPhoto;
+  if (typeof patch.photoConsent === "boolean") state.photoConsent = patch.photoConsent;
   if (patch.bundle === "classic" || patch.bundle === "party" || patch.bundle === "legend") {
     state.addons = addonsForBundle(patch.bundle, state.hasPetPhoto);
+  } else if (Array.isArray(patch.addons)) {
+    state.addons = patch.addons as string[];
   }
-  if (typeof patch.hasPetPhoto === "boolean") state.hasPetPhoto = patch.hasPetPhoto;
+  if (!state.hasPetPhoto) state.addons = state.addons.filter((key) => key !== "pet");
   const price = state.amountCents && isGiftCents(state.amountCents) ? priceSelection(state.amountCents, state.addons as AddonKey[]) : null;
   rememberDraft(state);
   return {
@@ -171,21 +174,21 @@ function backHref(step: SendStep): string {
 }
 
 function eyebrow(step: SendStep): string {
-  if (step === "amount") return "Gift · 1 of 3";
-  if (step === "who") return "Names & note · 2 of 3";
-  if (step === "cart") return "Review & pay · 3 of 3";
+  if (step === "amount") return "Step 1 of 3 · The card";
+  if (step === "who") return "Step 2 of 3 · Who & extras";
+  if (step === "cart") return "Step 3 of 3 · Review";
   if (step === "quick") return "Quick send";
-  if (step === "extras") return "Optional · extras";
+  if (step === "extras") return "Funny extras";
   if (step === "when") return "When it opens";
-  return "Pick the brand";
+  return "One brand";
 }
 
 function title(step: SendStep): string {
-  if (step === "amount") return "What's inside?";
+  if (step === "amount") return "Pick the mystery gift card.";
   if (step === "who") return "Who's it for?";
-  if (step === "cart") return "Review & pay.";
+  if (step === "cart") return "Review and text it.";
   if (step === "quick") return "Send it fast.";
-  if (step === "extras") return "Make it a party?";
+  if (step === "extras") return "Add funny extras.";
   if (step === "when") return "When should it open?";
   return "One brand.";
 }
@@ -195,6 +198,20 @@ function stepIndex(step: SendStep): number {
   if (step === "who") return 2;
   if (step === "cart") return 3;
   return 0;
+}
+
+function money(price: PriceShape | null, amount: number | null | undefined): string {
+  if (price) return formatDollars(price.totalCents);
+  if (amount && isGiftCents(amount)) return formatDollars(amount + GIFT_FEES[amount]);
+  return "";
+}
+
+function whoCta(ready: boolean, named: boolean, price: PriceShape | null, amount: number | null | undefined): string {
+  if (!named) return "Add both names to continue";
+  if (!ready) return "Pick a vibe first";
+  const total = money(price, amount);
+  if ((price?.addonCents ?? 0) > 0) return `Review gift · ${total} →`;
+  return `Continue without extras · ${total} →`;
 }
 
 export function Buyer({ step }: { step: SendStep }) {
@@ -306,21 +323,20 @@ export function Buyer({ step }: { step: SendStep }) {
             )}
             <span />
           </header>
-          <p className="kicker flow-label">{eyebrow(step)}</p>
-          <h1>{title(step)}</h1>
-          {step === "amount" ? (
-            <p className="lede">
-              Most people send $50. <Link href="/send/quick">Quick send</Link>
-            </p>
-          ) : null}
+          <p className="kicker flow-label" data-testid="step-label">
+            {eyebrow(step)}
+          </p>
+          <h1 className="flow-title">{title(step)}</h1>
+          {step === "amount" ? <p className="lede">The amount is guaranteed. The brand is the surprise.</p> : null}
+          {step === "who" ? <p className="lede">Names first. Funny extras after, with their name on them.</p> : null}
           <div className="stack" style={{ marginTop: 16 }}>
             {step === "amount" || step === "quick" ? <AmountChoices state={state} onSave={save} /> : null}
             {step === "amount" ? (
-            <Pools state={state} brandsLeft={draft?.brandsLeft ?? 0} onSave={save} highlight={Boolean(state?.amountCents) && !state?.poolKey && !state?.exactBrandSlug} />
-          ) : null}
-            {step === "amount" || step === "extras" ? <Bundles state={state} onSave={save} singles={step === "extras"} /> : null}
+              <Pools state={state} onSave={save} highlight={Boolean(state?.amountCents) && !state?.poolKey && !state?.exactBrandSlug} />
+            ) : null}
             {step === "pick" ? <BrandWall state={state} onSave={save} /> : null}
             {step === "who" || step === "quick" ? <Names state={state} onSave={save} /> : null}
+            {step === "who" || step === "extras" ? <Extras state={state} onSave={save} /> : null}
             {step === "when" ? <When onSave={save} /> : null}
             {step === "cart" ? <Review state={state} price={price} /> : null}
             {paying ? <PayFields email={state?.buyerEmail ?? ""} checkout={checkout} onEmail={(buyerEmail) => void save({ buyerEmail })} /> : null}
@@ -332,19 +348,17 @@ export function Buyer({ step }: { step: SendStep }) {
           </div>
         </div>
         <div className="dock">
-          <Total price={price} />
+          {step === "amount" ? null : <Total price={price} />}
           {step === "amount" && !readyForNames ? (
             <p className="dock-hint" role="status">
-              {state?.amountCents
-                ? "Pick a pool to continue. The total is only the card so far."
-                : "Pick $25, $50, or $100 to start."}
+              {state?.amountCents ? "Pick a brand vibe to continue." : "Pick $25, $50, or $100 to start."}
             </p>
           ) : null}
           {step === "who" && !readyForPay ? (
             <p className="dock-hint" role="status">
               {!state?.recipientFirstName?.trim() || !state?.giverName?.trim()
                 ? "Add both first names to continue."
-                : "Go back and pick an amount and a pool first."}
+                : "Go back and pick an amount and a vibe first."}
             </p>
           ) : null}
           {step === "amount" ? (
@@ -352,7 +366,6 @@ export function Buyer({ step }: { step: SendStep }) {
               className="btn btn-block"
               type="button"
               data-testid="next"
-              disabled={!readyForNames}
               onClick={() => {
                 if (!readyForNames) {
                   document.getElementById(state?.amountCents ? "send-pools" : "send-amounts")?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -361,7 +374,7 @@ export function Buyer({ step }: { step: SendStep }) {
                 router.push("/send/who");
               }}
             >
-              {readyForNames ? "Next: names" : state?.amountCents ? "Pick a pool" : "Pick an amount"}
+              {readyForNames ? `Next: who's it for → · ${money(price, state?.amountCents)}` : state?.amountCents ? "Pick a vibe" : "Pick an amount"}
             </button>
           ) : null}
           {step === "who" ? (
@@ -369,16 +382,18 @@ export function Buyer({ step }: { step: SendStep }) {
               className="btn btn-block"
               type="button"
               data-testid="next"
-              disabled={!readyForPay}
               onClick={() => {
                 if (!readyForPay) {
-                  document.getElementById("send-names")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  document.getElementById(!state?.recipientFirstName?.trim() || !state?.giverName?.trim() ? "send-names" : "send-amounts")?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "center",
+                  });
                   return;
                 }
                 router.push("/send/cart");
               }}
             >
-              {readyForPay ? "Next: review" : !state?.recipientFirstName?.trim() || !state?.giverName?.trim() ? "Add both names" : "Pick a pool first"}
+              {whoCta(readyForPay, Boolean(state?.recipientFirstName?.trim() && state?.giverName?.trim()), price, state?.amountCents)}
             </button>
           ) : null}
           {step === "extras" || step === "pick" || step === "when" ? (
@@ -428,7 +443,7 @@ function Total({ price }: { price: PriceShape | null }) {
       <div>
         <p className="kicker">Running total</p>
         <p className="fine" style={{ textAlign: "left" }}>
-          {formatDollars(price.giftCents)} card + {formatDollars(price.feeCents)} scratch & experience{extras}
+          {formatDollars(price.giftCents)} card + {formatDollars(price.feeCents)} experience{extras}
         </p>
       </div>
       <strong>{formatDollars(price.totalCents)}</strong>
@@ -455,34 +470,46 @@ function AmountChoices({ state, onSave }: { state: DraftShape["state"] | undefin
             });
           }}
         >
-          {cents === 5000 ? <span className="hint">Most sent</span> : <span className="hint">&nbsp;</span>}
+          <span className="hint">{cents === 5000 ? "Most sent" : "Card"}</span>
           <strong>{formatDollars(cents)}</strong>
-          <small>+{formatDollars(GIFT_FEES[cents])} scratch</small>
+          <small>{formatDollars(cents + GIFT_FEES[cents])} total</small>
         </button>
       ))}
     </div>
   );
 }
 
+const VIBES = POOLS.filter((item) => item.key !== "surprise");
+
+function brandsLeftIn(pool: string, exclusions: readonly string[]): number {
+  return brandsInPool(pool as PoolKey).filter((brand) => !exclusions.includes(brand.slug)).length;
+}
+
 function Pools({
   state,
-  brandsLeft,
   highlight,
   onSave,
 }: {
   state: DraftShape["state"] | undefined;
-  brandsLeft: number;
   highlight?: boolean;
   onSave: (patch: Record<string, unknown>) => Promise<DraftShape>;
 }) {
   const pool = state?.poolKey;
   const brands = pool ? brandsInPool(pool as PoolKey) : [];
+  const left = pool ? brandsLeftIn(pool, state?.exclusions ?? []) : 0;
+  const exact = BRANDS.find((brand) => brand.slug === state?.exactBrandSlug);
   const [guard, setGuard] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [exactOpen, setExactOpen] = useState(Boolean(state?.exactBrandSlug));
+  useEffect(() => {
+    if (!editing) return;
+    document.getElementById("brand-editor")?.scrollIntoView({ block: "center" });
+  }, [editing]);
   return (
     <div className="stack" id="send-pools">
-      <p className="lede">Pick a pool worth exactly the amount you chose. US only.</p>
+      <p className="kicker">Brand vibe</p>
       <div className={highlight ? "grid-2 nudge" : "grid-2"}>
-        {POOLS.map((item) => (
+        {VIBES.map((item) => (
           <button
             key={item.key}
             className="pool"
@@ -492,6 +519,8 @@ function Pools({
             aria-pressed={pool === item.key}
             onClick={() => {
               setGuard(null);
+              setEditing(false);
+              setExactOpen(false);
               void onSave({ poolKey: item.key, exactBrandSlug: null });
               void fetch("/api/analytics", {
                 method: "POST",
@@ -501,50 +530,95 @@ function Pools({
             }}
           >
             <b>{item.name}</b>
-            <span>{item.key === "surprise" ? `any of ${BRANDS.length}` : item.blurb}</span>
+            <span>{item.blurb}</span>
           </button>
         ))}
+        <button
+          className="pool span-2"
+          type="button"
+          data-testid="exact-brand"
+          aria-pressed={Boolean(exact)}
+          aria-expanded={exactOpen}
+          onClick={() => setExactOpen((open) => !open)}
+        >
+          <b>I know exactly what they want</b>
+          <span>{exact ? exact.displayName : "One brand. No swap after you pay."}</span>
+        </button>
       </div>
-      {pool ? (
-        <p className="kicker">
-          {brandsLeft} brands can be drawn
-          {brandsLeft <= 3 ? " · that's the minimum" : ""}
-        </p>
-      ) : null}
-      {guard ? <p className="error">{guard}</p> : null}
-      {pool && pool !== "surprise" ? (
-        <div className="stack">
+      {exactOpen ? (
+        <div className="brand-drawer">
           <p className="fine" style={{ textAlign: "left" }}>
-            Take any out before the draw. Leave at least 3.
+            Tap the brand. It locks in when you pay.
           </p>
-          <div className="row">
-            {brands.map((brand) => {
-              const excluded = state?.exclusions.includes(brand.slug) ?? false;
-              return (
-                <button
-                  key={brand.slug}
-                  className={excluded ? "choice out" : "choice"}
-                  type="button"
-                  aria-pressed={excluded}
-                  onClick={() => {
-                    const current = state?.exclusions ?? [];
-                    if (!excluded && brandsLeft <= 3) {
-                      setGuard("Leave at least 3 brands in the pool.");
-                      return;
-                    }
-                    setGuard(null);
-                    const exclusions = excluded ? current.filter((slug) => slug !== brand.slug) : [...current, brand.slug];
-                    void onSave({ exclusions });
-                  }}
-                >
-                  {excluded ? `Out · ${brand.displayName}` : brand.displayName}
-                </button>
-              );
-            })}
+          <div className="grid-2">
+            {BRANDS.map((brand) => (
+              <button
+                key={brand.slug}
+                className="tile"
+                type="button"
+                data-testid={`exact-${brand.slug}`}
+                aria-pressed={state?.exactBrandSlug === brand.slug}
+                style={{ background: brand.tileBackground, color: brand.tileColor }}
+                onClick={() => {
+                  setGuard(null);
+                  void onSave({ exactBrandSlug: brand.slug, poolKey: null });
+                }}
+              >
+                {brand.displayName}
+              </button>
+            ))}
           </div>
         </div>
       ) : null}
-      <Link href="/send/pick">I know exactly what they want</Link>
+      {pool && pool !== "surprise" ? (
+        <div className="stack">
+          <button
+            className="btn-ghost btn-block"
+            type="button"
+            data-testid="edit-brands"
+            aria-expanded={editing}
+            onClick={() => setEditing((open) => !open)}
+          >
+            {editing ? "Hide brands" : "Edit brands"}
+          </button>
+          <p className="fine" style={{ textAlign: "left" }}>
+            {left} brands in this vibe. At least 3 stay.
+          </p>
+          {editing ? (
+            <div className="row" id="brand-editor">
+              {brands.map((brand) => {
+                const excluded = state?.exclusions.includes(brand.slug) ?? false;
+                return (
+                  <button
+                    key={brand.slug}
+                    className={excluded ? "choice out" : "choice"}
+                    type="button"
+                    data-testid={`exclude-${brand.slug}`}
+                    aria-pressed={excluded}
+                    onClick={() => {
+                      const current = state?.exclusions ?? [];
+                      if (!excluded && left <= 3) {
+                        setGuard("Leave at least 3 brands in the pool.");
+                        return;
+                      }
+                      setGuard(null);
+                      const exclusions = excluded ? current.filter((slug) => slug !== brand.slug) : [...current, brand.slug];
+                      void onSave({ exclusions });
+                    }}
+                  >
+                    {excluded ? `Out · ${brand.displayName}` : brand.displayName}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {guard ? (
+        <p className="error" role="alert">
+          {guard}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -581,23 +655,15 @@ function chosenBundle(addons: string[] | undefined, hasPet: boolean): "classic" 
   return null;
 }
 
-function Bundles({
-  state,
-  onSave,
-  singles,
-}: {
-  state: DraftShape["state"] | undefined;
-  onSave: (patch: Record<string, unknown>) => Promise<DraftShape>;
-  singles: boolean;
-}) {
-  const detected = chosenBundle(state?.addons, Boolean(state?.hasPetPhoto));
-  const [picked, setPicked] = useState<"classic" | "party" | "legend" | null>(null);
-  const chosen = picked ?? detected;
+function Extras({ state, onSave }: { state: DraftShape["state"] | undefined; onSave: (patch: Record<string, unknown>) => Promise<DraftShape> }) {
   const selected = new Set(state?.addons ?? []);
+  const visible = new Set(selected);
+  const chosen = chosenBundle(state?.addons, Boolean(state?.hasPetPhoto));
+  const [wantsPet, setWantsPet] = useState(false);
+  if (wantsPet) visible.add("pet");
+  const showPet = chosen === "legend" || wantsPet || selected.has("pet");
 
-  function bundle(name: "classic" | "party" | "legend") {
-    setPicked(name);
-    void onSave({ bundle: name });
+  function track(name: "party" | "legend" | "classic") {
     void fetch("/api/analytics", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -605,21 +671,118 @@ function Bundles({
     });
   }
 
+  function bundle(name: "party" | "legend") {
+    if (chosen === name) {
+      setWantsPet(false);
+      track("classic");
+      void onSave({ addons: [], hasPetPhoto: false, photoConsent: false });
+      return;
+    }
+    setWantsPet(false);
+    track(name);
+    void onSave({ bundle: name });
+  }
+
+  function toggle(key: AddonKey) {
+    if (key === "pet") {
+      if (selected.has("pet") || wantsPet) {
+        setWantsPet(false);
+        if (selected.has("pet")) {
+          const next = [...selected].filter((item) => item !== "pet");
+          void onSave({ addons: next, hasPetPhoto: false, photoConsent: false });
+        }
+        return;
+      }
+      if (state?.hasPetPhoto) {
+        void onSave({ addons: [...selected, "pet"], hasPetPhoto: true, photoConsent: true });
+        return;
+      }
+      setWantsPet(true);
+      return;
+    }
+    const next = selected.has(key) ? [...selected].filter((item) => item !== key) : [...selected, key];
+    void onSave({ addons: next });
+  }
+
+  async function attachPet(file: File) {
+    const current = await onSave({});
+    const body = new FormData();
+    body.set("photo", file);
+    body.set("purpose", "pet");
+    const response = await fetch("/api/draft/photo", { method: "POST", body });
+    if (!response.ok) return false;
+    const legendOn = chosen === "legend" || chosenBundle(current.state.addons, false) === "legend";
+    if (legendOn) await onSave({ hasPetPhoto: true, photoConsent: true, bundle: "legend" });
+    else await onSave({ hasPetPhoto: true, photoConsent: true, addons: [...current.state.addons, "pet"] });
+    return true;
+  }
+
+  function skipPet() {
+    setWantsPet(false);
+    if (chosen === "legend") {
+      void onSave({ hasPetPhoto: false, photoConsent: false, bundle: "legend" });
+      return;
+    }
+    void onSave({ hasPetPhoto: false, photoConsent: false, addons: [...selected].filter((item) => item !== "pet") });
+  }
+
   return (
-    <UpsellBoard
-      mode="choose"
-      chosen={chosen}
-      hasPetPhoto={Boolean(state?.hasPetPhoto)}
-      recipientName={state?.recipientFirstName}
-      onBundle={(name) => bundle(name)}
-      singles={singles}
-      selectedAddons={selected}
-      onToggle={(key) => {
-        setPicked(null);
-        const next = selected.has(key) ? [...selected].filter((item) => item !== key) : [...selected, key];
-        void onSave(key === "pet" ? { addons: next, hasPetPhoto: true, photoConsent: true } : { addons: next });
-      }}
-    />
+    <div className="stack" id="send-extras">
+      <p className="kicker">Add funny extras</p>
+      <UpsellBoard
+        mode="choose"
+        chosen={chosen}
+        hasPetPhoto={Boolean(state?.hasPetPhoto)}
+        recipientName={state?.recipientFirstName}
+        onBundle={(name) => {
+          if (name === "classic") return;
+          bundle(name);
+        }}
+        selectedAddons={visible}
+        onToggle={toggle}
+      />
+      {showPet ? <PetPrompt included={Boolean(state?.hasPetPhoto && selected.has("pet"))} legend={chosen === "legend"} onFile={attachPet} onSkip={skipPet} /> : null}
+    </div>
+  );
+}
+
+function PetPrompt({
+  included,
+  legend,
+  onFile,
+  onSkip,
+}: {
+  included: boolean;
+  legend: boolean;
+  onFile: (file: File) => Promise<boolean>;
+  onSkip: () => void;
+}) {
+  const [label, setLabel] = useState(included ? "Pet photo added" : "Add a pet photo");
+  const priceLine = legend ? "Add a photo and Full Legend is $34. Skip and it stays $30." : "The pet extra is $10, and it needs a photo.";
+  return (
+    <div className="pet-prompt">
+      <p className="kicker">Pet photo</p>
+      <p>{included ? "Photo added. Full Legend includes the pet hand-off." : priceLine}</p>
+      <label className="btn-ghost btn-block">
+        {label}
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          hidden
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            void onFile(file).then((ok) => setLabel(ok ? "Pet photo added" : "Use a jpeg, png, or webp under 8MB"));
+          }}
+        />
+      </label>
+      <button className="btn-text" type="button" data-testid="skip-pet" onClick={onSkip}>
+        {legend ? "Skip the pet photo · Legend stays $30" : "Skip the pet"}
+      </button>
+      <p className="fine" style={{ textAlign: "left" }}>
+        Only a photo you have the right to use.
+      </p>
+    </div>
   );
 }
 
@@ -685,32 +848,7 @@ function Names({ state, onSave }: { state: DraftShape["state"] | undefined; onSa
       <p className="fine" style={{ textAlign: "left" }}>
         Your signature is the only handwriting they see.
       </p>
-      <PhotoUpload />
     </div>
-  );
-}
-
-function PhotoUpload() {
-  const [label, setLabel] = useState("+ Photo (optional)");
-  return (
-    <label className="btn-ghost btn-block">
-      {label}
-      <input
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (!file) return;
-          const body = new FormData();
-          body.set("photo", file);
-          body.set("purpose", "note");
-          void fetch("/api/draft/photo", { method: "POST", body }).then((response) => {
-            setLabel(response.ok ? "Photo added" : "Use a jpeg, png, or webp under 8MB");
-          });
-        }}
-      />
-    </label>
   );
 }
 
@@ -756,6 +894,14 @@ function When({ onSave }: { onSave: (patch: Record<string, unknown>) => Promise<
   );
 }
 
+function friendlyExtra(label: string | null): string {
+  if (!label || label === "Classic") return "Funny extras";
+  if (label === "Party") return "Party Pack";
+  if (label === "Legend") return "Full Legend";
+  if (label === "Legend, no pet") return "Full Legend";
+  return label;
+}
+
 function insideLabel(state: DraftShape["state"] | undefined): string {
   if (!state) return "pool not picked";
   const brand = BRANDS.find((item) => item.slug === state.exactBrandSlug);
@@ -766,6 +912,8 @@ function insideLabel(state: DraftShape["state"] | undefined): string {
 
 function Review({ state, price }: { state: DraftShape["state"] | undefined; price: PriceShape | null }) {
   const who = state?.recipientFirstName && state.giverName ? `${state.recipientFirstName}, from ${state.giverName}` : "Add names";
+  const extras = (state?.addons ?? []).map((key) => ADDON_LABELS[key as AddonKey] ?? key);
+  const extraLabel = friendlyExtra(price?.bundleLabel ?? null);
   return (
     <div className="stack">
       <article className="panel">
@@ -777,28 +925,43 @@ function Review({ state, price }: { state: DraftShape["state"] | undefined; pric
         {state?.note ? <p className="sig">{state.note}</p> : null}
       </article>
       <article className="panel">
-        <p className="kicker">Opens</p>
-        <p>
-          {state?.openAt ? "At the time you picked" : "Right away, when they tap your link"} · <Link href="/send/when">Change</Link>
-        </p>
-        <p className="fine" style={{ textAlign: "left" }}>
-          You share the link. Text, email, or QR.
-        </p>
-      </article>
-      <article className="panel">
-        <p className="kicker">Inside</p>
-        <p>
-          {price ? formatDollars(price.giftCents) : "—"} gift card · {insideLabel(state)}
-        </p>
-        <p>Scratch card & experience · {price ? formatDollars(price.feeCents) : "—"}</p>
-        <p>
-          Extras · {price && price.addonCents > 0 ? price.bundleLabel ?? "Added" : "None yet"} ·{" "}
-          <Link href="/send/extras">Add Party · {formatDollars(BUNDLES.party.price)}</Link>
-        </p>
-        {price && price.addonCents > 0 ? <p>Extras total · {formatDollars(price.addonCents)}</p> : null}
+        <p className="kicker">What you pay</p>
+        <div className="bill">
+          <div>
+            <span>Mystery card · {insideLabel(state)}</span>
+            <span>{price ? formatDollars(price.giftCents) : "—"}</span>
+          </div>
+          <div>
+            <span>Scratch & experience</span>
+            <span>{price ? formatDollars(price.feeCents) : "—"}</span>
+          </div>
+          {price && price.addonCents > 0 ? (
+            <div>
+              <span>{extraLabel}</span>
+              <span>{formatDollars(price.addonCents)}</span>
+            </div>
+          ) : (
+            <div>
+              <span>Funny extras</span>
+              <span>None</span>
+            </div>
+          )}
+          {extras.length > 0 ? (
+            <p className="fine" style={{ textAlign: "left" }}>
+              {extras.join(" · ")}
+            </p>
+          ) : null}
+          <div className="sum">
+            <span>Total</span>
+            <strong data-testid="review-total">{price ? formatDollars(price.totalCents) : "—"}</strong>
+          </div>
+        </div>
       </article>
       <p className="fine" style={{ textAlign: "left" }}>
-        Fully refundable until {state?.recipientFirstName || "they"} opens it.
+        {state?.openAt ? "Opens at the time you picked." : "Opens right away, when they tap your link."} <Link href="/send/when">Pick a time</Link>
+      </p>
+      <p className="fine" style={{ textAlign: "left" }}>
+        Fully refundable until {state?.recipientFirstName || "they"} opens it. After you pay, you text {state?.recipientFirstName || "them"} the link.
       </p>
     </div>
   );

@@ -128,22 +128,22 @@ function SampleCard({
 function HowItWorks() {
   const steps = [
     {
-      title: "Pick the amount and pool",
-      body: "Choose $25, $50, or $100. Pick a brand pool, then cross off any brands they would not use. At least 3 stay in the pool.",
+      title: "Pick the mystery gift card",
+      body: "$25, $50, or $100, plus a brand vibe. The amount is exact. The brand is the surprise.",
     },
     {
-      title: "Add a twist, if you want",
-      body: "Optional: a fake-out scratch, a song about them, a hype announcer, a movie trailer, or a pet that delivers it. Skip this and they still get the full scratch.",
+      title: "Add funny extras",
+      body: "Fake-out sock scratch, custom song, hype announcer, movie trailer, pet delivery. Or skip them.",
     },
     {
-      title: "Text the link. They scratch and claim",
-      body: "You get a private link right after checkout. No app. They scratch on their phone and claim a real gift-card code.",
+      title: "Text the link",
+      body: "It arrives in seconds. They scratch on their phone and claim a real gift card code.",
     },
   ];
   return (
-    <section className="landing-block" id="how">
+    <section className="landing-block tight" id="how">
       <p className="kicker">How it works</p>
-      <h2>Three steps. Then they scratch.</h2>
+      <h2>1, 2, 3.</h2>
       <div className="step-list">
         {steps.map((step, index) => (
           <article className="step-card" key={step.title}>
@@ -162,8 +162,8 @@ function HowItWorks() {
 function Upgrades() {
   return (
     <section className="landing-block" id="upgrades">
-      <p className="kicker">Make it unforgettable</p>
-      <h2>The upgrades</h2>
+      <p className="kicker">Optional</p>
+      <h2>Funny extras.</h2>
       <UpsellBoard mode="show" />
     </section>
   );
@@ -202,7 +202,7 @@ function BrandPools() {
       <p className="kicker">{BRANDS.length} brands · text names, no logos</p>
       <h2>You approve the pool.</h2>
       <p className="lede">
-        Pick a pool, then cross off brands they would not use. At least 3 stay, so the draw still has a surprise. Or choose Surprise me for any of {BRANDS.length}.
+        Pick a vibe, then cross off brands they would not use. At least 3 stay, so the draw still has a surprise. Or lock one brand if you already know.
       </p>
       <div className="pool-list" style={{ marginTop: 14 }}>
         {named.map((pool) => {
@@ -328,29 +328,15 @@ export function Landing() {
         </header>
         <section className="hero-grid" ref={heroRef}>
           <div className="hero-copy">
-            {phase === "sock" ? (
-              <>
-                <h1>Kidding.</h1>
-                <p className="lede">That is the $6 fake-out. One more scratch and the real sample shows.</p>
-              </>
-            ) : phase === "reveal" ? (
-              <>
-                <h1>There it is.</h1>
-                <p className="lede">A real gift is worth the amount you pick. Only the brand is the surprise.</p>
-              </>
-            ) : (
-              <>
-                <h1>
-                  Send a scratch-off <em>gift card.</em>
-                </h1>
-                <p className="lede">
-                  Text them a private link. They scratch the foil on their phone and claim a real code. You pick $25, $50, or $100. That amount is guaranteed. The brand is the surprise.
-                </p>
-              </>
-            )}
+            <h1 className="hook">
+              The last-minute gift card that <em>doesn&apos;t feel last-minute.</em>
+            </h1>
+            <p className="lede hero-lede">
+              Send a mystery gift card by text. You pick the exact dollar amount ($25, $50, or $100); they scratch off the foil on their phone to reveal the surprise brand.
+            </p>
             <div className="hero-actions">
               <Link className="btn btn-block" href={SEND_HREF} data-testid="send-one">
-                Send one · from $40
+                Send a Mystery Gift Card · from $40
               </Link>
               <a className="btn-text" href="#how">
                 How it works ↓
@@ -359,6 +345,8 @@ export function Landing() {
           </div>
           <div className="hero-card">
             <SampleCard phase={phase} hintOpacity={hintOpacity} onReveal={reveal} onProgress={setCleared} />
+            {phase === "sock" ? <p className="hero-status">Kidding. One more scratch and the real sample shows.</p> : null}
+            {phase === "reveal" ? <p className="hero-status">A sample. A real card is worth the amount you pick.</p> : null}
             {phase !== "reveal" ? (
               <button className="btn-text" type="button" onClick={() => reveal()}>
                 Or tap to reveal
@@ -393,7 +381,7 @@ export function Landing() {
           <h2>Send one they have to scratch.</h2>
           <p className="lede">You will have a private link as soon as checkout finishes. Text it. They do the rest.</p>
           <Link className="btn btn-block" href={SEND_HREF} style={{ marginTop: 16 }}>
-            Send a Scratch Gift
+            Send a Mystery Gift Card · from $40
           </Link>
         </section>
       </div>
@@ -401,7 +389,7 @@ export function Landing() {
         <div className="ad-sticky">
           <div className="ad-sticky-inner">
             <Link className="btn btn-block" href={SEND_HREF}>
-              Send one · from $40
+              Send a Mystery Gift Card · from $40
             </Link>
           </div>
         </div>
