@@ -1,0 +1,50 @@
+{
+  "name": "scratch-gift",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plot Twist: a digital mystery gift card wrapped in a scratch-off.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "secret-scan": "node scripts/secret-scan.mjs",
+    "budget-report": "tsx scripts/budget-report.ts",
+    "media:placeholders": "node scripts/make-placeholders.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@react-email/components": "^1.0.12",
+    "@react-email/render": "^1.4.0",
+    "@stripe/react-stripe-js": "^5.4.1",
+    "@stripe/stripe-js": "^8.6.1",
+    "luxon": "^3.7.2",
+    "next": "^16.5.3",
+    "postgres": "^3.4.7",
+    "qrcode": "^1.5.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.34.5",
+    "stripe": "^23.3.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@types/luxon": "^3.7.1",
+    "@types/node": "^24.10.2",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^9.39.2",
+    "eslint-config-next": "^16.5.3",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.16"
+  }
+}
