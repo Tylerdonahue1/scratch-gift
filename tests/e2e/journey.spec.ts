@@ -94,7 +94,7 @@ test("landing hook and the 3-step send flow keep the price rules", async ({ page
   await expect(page.getByTestId("next")).toContainText("Review gift · $100");
 
   await page.getByTestId("preview-fake_out").click();
-  await expect(page.getByRole("dialog")).toContainText("USED SOCK");
+  await expect(page.getByRole("dialog")).toContainText("Gently Used Gym Sock");
   await page.getByRole("button", { name: "Close" }).click();
 
   await page.getByTestId("next").click();

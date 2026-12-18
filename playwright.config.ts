@@ -12,12 +12,28 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   use: {
     baseURL,
-    viewport: { width: 393, height: 852 },
-    isMobile: true,
-    hasTouch: true,
-    userAgent: devices["iPhone 14"].userAgent,
     trace: "on-first-retry",
   },
+  projects: [
+    {
+      name: "mobile",
+      use: {
+        viewport: { width: 393, height: 852 },
+        isMobile: true,
+        hasTouch: true,
+        userAgent: devices["iPhone 14"].userAgent,
+      },
+    },
+    {
+      name: "desktop",
+      use: {
+        viewport: { width: 1280, height: 800 },
+        isMobile: false,
+        hasTouch: false,
+        userAgent: devices["Desktop Chrome"].userAgent,
+      },
+    },
+  ],
   webServer: {
     command: process.env.CI ? `npm run start -- --port ${port}` : `npm run dev -- --port ${port}`,
     url: `${baseURL}/api/health`,

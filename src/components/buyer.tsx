@@ -10,6 +10,7 @@ import { formatDollars } from "@/domain/money";
 import { StripePay } from "@/components/stripe-pay";
 import { draftHasProgress, recallDraft, rememberDraft, type RememberedDraft } from "@/components/draft-memory";
 import { UpsellBoard } from "@/components/upsell-cards";
+import { TRAILER_STYLES } from "@/components/addon-preview";
 
 export type SendStep = "amount" | "who" | "cart" | "quick" | "extras" | "pick" | "when";
 
@@ -38,6 +39,13 @@ interface DraftShape {
     hasPetPhoto: boolean;
     photoConsent: boolean;
     recipientTz: string;
+    petName?: string;
+    songFacts?: string[];
+    songStyle?: string;
+    announcerPronounce?: string;
+    hypeLine?: string;
+    trailerStyle?: string;
+    favoriteMovie?: string;
   };
   price: PriceShape | null;
   brandsLeft: number;
@@ -71,8 +79,8 @@ const COPY: Record<string, string> = {
 };
 
 function mergeLocal(current: DraftShape | null, patch: Record<string, unknown>): DraftShape | null {
-  if (!current) return current;
-  const state = { ...current.state };
+  const base = current ?? localDraft({});
+  const state = { ...base.state };
   if (typeof patch.amountCents === "number" || patch.amountCents === null) state.amountCents = patch.amountCents as number | null;
   if ("poolKey" in patch) {
     state.poolKey = (patch.poolKey as string | null) ?? null;
@@ -87,6 +95,13 @@ function mergeLocal(current: DraftShape | null, patch: Record<string, unknown>):
   if (typeof patch.note === "string") state.note = patch.note;
   if (typeof patch.occasion === "string") state.occasion = patch.occasion;
   if (typeof patch.buyerEmail === "string") state.buyerEmail = patch.buyerEmail;
+  if (typeof patch.petName === "string") state.petName = patch.petName;
+  if (typeof patch.songStyle === "string") state.songStyle = patch.songStyle;
+  if (typeof patch.announcerPronounce === "string") state.announcerPronounce = patch.announcerPronounce;
+  if (typeof patch.hypeLine === "string") state.hypeLine = patch.hypeLine;
+  if (typeof patch.trailerStyle === "string") state.trailerStyle = patch.trailerStyle;
+  if (typeof patch.favoriteMovie === "string") state.favoriteMovie = patch.favoriteMovie;
+  if (Array.isArray(patch.songFacts)) state.songFacts = patch.songFacts.filter((item): item is string => typeof item === "string");
   if (Array.isArray(patch.exclusions)) state.exclusions = patch.exclusions as string[];
   if (typeof patch.hasPetPhoto === "boolean") state.hasPetPhoto = patch.hasPetPhoto;
   if (typeof patch.photoConsent === "boolean") state.photoConsent = patch.photoConsent;
@@ -99,7 +114,7 @@ function mergeLocal(current: DraftShape | null, patch: Record<string, unknown>):
   const price = state.amountCents && isGiftCents(state.amountCents) ? priceSelection(state.amountCents, state.addons as AddonKey[]) : null;
   rememberDraft(state);
   return {
-    ...current,
+    ...base,
     state,
     price: price
       ? {
@@ -109,7 +124,7 @@ function mergeLocal(current: DraftShape | null, patch: Record<string, unknown>):
           totalCents: price.totalCents,
           bundleLabel: price.bundleLabel,
         }
-      : current.price,
+      : base.price,
     error: null,
   };
 }
@@ -135,6 +150,13 @@ function localDraft(remembered: RememberedDraft): DraftShape {
       hasPetPhoto: Boolean(remembered.hasPetPhoto),
       photoConsent: Boolean(remembered.photoConsent),
       recipientTz: remembered.recipientTz ?? "America/Los_Angeles",
+      petName: remembered.petName ?? "",
+      songFacts: remembered.songFacts ?? [],
+      songStyle: remembered.songStyle ?? "",
+      announcerPronounce: remembered.announcerPronounce ?? "",
+      hypeLine: remembered.hypeLine ?? "",
+      trailerStyle: remembered.trailerStyle ?? "",
+      favoriteMovie: remembered.favoriteMovie ?? "",
     },
     price: price
       ? {
@@ -206,20 +228,22 @@ function money(price: PriceShape | null, amount: number | null | undefined): str
   return "";
 }
 
-function whoCta(ready: boolean, named: boolean, price: PriceShape | null, amount: number | null | undefined): string {
+function whoCta(ready: boolean, named: boolean, hasAmount: boolean, price: PriceShape | null, amount: number | null | undefined): string {
   if (!named) return "Add both names to continue";
-  if (!ready) return "Pick a vibe first";
+  if (!hasAmount) return "Pick an amount";
+  if (!ready) return "Pick a brand pool";
   const total = money(price, amount);
   if ((price?.addonCents ?? 0) > 0) return `Review gift · ${total} →`;
   return `Continue without extras · ${total} →`;
 }
 
-export function Buyer({ step }: { step: SendStep }) {
+export function Buyer({ step, focus = null }: { step: SendStep; focus?: "amount" | "pool" | null }) {
   const router = useRouter();
   const [draft, setDraft] = useState<DraftShape | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checkout, setCheckout] = useState<CheckoutShape | null>(null);
   const [busy, setBusy] = useState(false);
+  const [missing, setMissing] = useState<"amount" | "pool" | "names" | null>(focus);
   const revision = useRef(0);
   const saveQueue = useRef(Promise.resolve());
 
@@ -263,6 +287,11 @@ export function Buyer({ step }: { step: SendStep }) {
     }
     void load();
   }, []);
+
+  useEffect(() => {
+    if (!focus) return;
+    document.getElementById(focus === "pool" ? "send-pools" : "send-amounts")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [focus]);
 
   function save(patch: Record<string, unknown>) {
     setDraft((current) => mergeLocal(current, patch));
@@ -330,12 +359,25 @@ export function Buyer({ step }: { step: SendStep }) {
           {step === "amount" ? <p className="lede">The amount is guaranteed. The brand is the surprise.</p> : null}
           {step === "who" ? <p className="lede">Names first. Funny extras after, with their name on them.</p> : null}
           <div className="stack" style={{ marginTop: 16 }}>
-            {step === "amount" || step === "quick" ? <AmountChoices state={state} onSave={save} /> : null}
+            {step === "amount" || step === "quick" ? (
+              <AmountChoices
+                state={state}
+                prompt={(missing === "amount" || focus === "amount") && !state?.amountCents}
+                onPicked={() => setMissing(null)}
+                onSave={save}
+              />
+            ) : null}
             {step === "amount" ? (
-              <Pools state={state} onSave={save} highlight={Boolean(state?.amountCents) && !state?.poolKey && !state?.exactBrandSlug} />
+              <Pools
+                state={state}
+                prompt={(missing === "pool" || focus === "pool") && !state?.poolKey && !state?.exactBrandSlug}
+                onPicked={() => setMissing(null)}
+                onSave={save}
+                highlight={(missing === "pool" || focus === "pool" || Boolean(state?.amountCents)) && !state?.poolKey && !state?.exactBrandSlug}
+              />
             ) : null}
             {step === "pick" ? <BrandWall state={state} onSave={save} /> : null}
-            {step === "who" || step === "quick" ? <Names state={state} onSave={save} /> : null}
+            {step === "who" || step === "quick" ? <Names state={state} prompt={missing === "names"} onSave={save} /> : null}
             {step === "who" || step === "extras" ? <Extras state={state} onSave={save} /> : null}
             {step === "when" ? <When onSave={save} /> : null}
             {step === "cart" ? <Review state={state} price={price} /> : null}
@@ -351,14 +393,14 @@ export function Buyer({ step }: { step: SendStep }) {
           {step === "amount" ? null : <Total price={price} />}
           {step === "amount" && !readyForNames ? (
             <p className="dock-hint" role="status">
-              {state?.amountCents ? "Pick a brand vibe to continue." : "Pick $25, $50, or $100 to start."}
+              {state?.amountCents ? "Pick a brand pool to continue." : "Pick $25, $50, or $100 to start."}
             </p>
           ) : null}
           {step === "who" && !readyForPay ? (
             <p className="dock-hint" role="status">
               {!state?.recipientFirstName?.trim() || !state?.giverName?.trim()
                 ? "Add both first names to continue."
-                : "Go back and pick an amount and a vibe first."}
+                : "The brand pool is on the card step. Next takes you there."}
             </p>
           ) : null}
           {step === "amount" ? (
@@ -367,14 +409,21 @@ export function Buyer({ step }: { step: SendStep }) {
               type="button"
               data-testid="next"
               onClick={() => {
-                if (!readyForNames) {
-                  document.getElementById(state?.amountCents ? "send-pools" : "send-amounts")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                if (!state?.amountCents) {
+                  setMissing("amount");
+                  document.getElementById("send-amounts")?.scrollIntoView({ behavior: "smooth", block: "center" });
                   return;
                 }
+                if (!state.poolKey && !state.exactBrandSlug) {
+                  setMissing("pool");
+                  document.getElementById("send-pools")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  return;
+                }
+                setMissing(null);
                 router.push("/send/who");
               }}
             >
-              {readyForNames ? `Next: who's it for → · ${money(price, state?.amountCents)}` : state?.amountCents ? "Pick a vibe" : "Pick an amount"}
+              {readyForNames ? `Next: who's it for → · ${money(price, state?.amountCents)}` : state?.amountCents ? "Pick a brand pool" : "Pick an amount"}
             </button>
           ) : null}
           {step === "who" ? (
@@ -383,17 +432,25 @@ export function Buyer({ step }: { step: SendStep }) {
               type="button"
               data-testid="next"
               onClick={() => {
-                if (!readyForPay) {
-                  document.getElementById(!state?.recipientFirstName?.trim() || !state?.giverName?.trim() ? "send-names" : "send-amounts")?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "center",
-                  });
+                const named = Boolean(state?.recipientFirstName?.trim() && state?.giverName?.trim());
+                if (!named) {
+                  setMissing("names");
+                  document.getElementById("send-names")?.scrollIntoView({ behavior: "smooth", block: "center" });
                   return;
                 }
+                if (!state?.amountCents) {
+                  router.push("/send/amount?focus=amount");
+                  return;
+                }
+                if (!state.poolKey && !state.exactBrandSlug) {
+                  router.push("/send/amount?focus=pool");
+                  return;
+                }
+                setMissing(null);
                 router.push("/send/cart");
               }}
             >
-              {whoCta(readyForPay, Boolean(state?.recipientFirstName?.trim() && state?.giverName?.trim()), price, state?.amountCents)}
+              {whoCta(readyForPay, Boolean(state?.recipientFirstName?.trim() && state?.giverName?.trim()), Boolean(state?.amountCents), price, state?.amountCents)}
             </button>
           ) : null}
           {step === "extras" || step === "pick" || step === "when" ? (
@@ -451,9 +508,25 @@ function Total({ price }: { price: PriceShape | null }) {
   );
 }
 
-function AmountChoices({ state, onSave }: { state: DraftShape["state"] | undefined; onSave: (patch: Record<string, unknown>) => Promise<DraftShape> }) {
+function AmountChoices({
+  state,
+  prompt,
+  onPicked,
+  onSave,
+}: {
+  state: DraftShape["state"] | undefined;
+  prompt?: boolean;
+  onPicked?: () => void;
+  onSave: (patch: Record<string, unknown>) => Promise<DraftShape>;
+}) {
   return (
-    <div className="grid-3" id="send-amounts">
+    <div className={prompt ? "stack nudge" : "stack"} id="send-amounts">
+      {prompt ? (
+        <p className="field-prompt" data-testid="amount-prompt">
+          Pick $25, $50, or $100. The total under each one is what you pay.
+        </p>
+      ) : null}
+      <div className="grid-3">
       {GIFT_AMOUNTS.map((cents) => (
         <button
           key={cents}
@@ -462,6 +535,7 @@ function AmountChoices({ state, onSave }: { state: DraftShape["state"] | undefin
           data-testid={`amount-${cents}`}
           aria-pressed={state?.amountCents === cents}
           onClick={() => {
+            onPicked?.();
             void onSave({ amountCents: cents });
             void fetch("/api/analytics", {
               method: "POST",
@@ -470,11 +544,13 @@ function AmountChoices({ state, onSave }: { state: DraftShape["state"] | undefin
             });
           }}
         >
+          {state?.amountCents === cents ? <i className="picked">✓</i> : null}
           <span className="hint">{cents === 5000 ? "Most sent" : "Card"}</span>
           <strong>{formatDollars(cents)}</strong>
           <small>{formatDollars(cents + GIFT_FEES[cents])} total</small>
         </button>
       ))}
+      </div>
     </div>
   );
 }
@@ -488,10 +564,14 @@ function brandsLeftIn(pool: string, exclusions: readonly string[]): number {
 function Pools({
   state,
   highlight,
+  prompt,
+  onPicked,
   onSave,
 }: {
   state: DraftShape["state"] | undefined;
   highlight?: boolean;
+  prompt?: boolean;
+  onPicked?: () => void;
   onSave: (patch: Record<string, unknown>) => Promise<DraftShape>;
 }) {
   const pool = state?.poolKey;
@@ -507,7 +587,15 @@ function Pools({
   }, [editing]);
   return (
     <div className="stack" id="send-pools">
-      <p className="kicker">Brand vibe</p>
+      <p className="kicker">Brand pool</p>
+      <p className="fine" style={{ textAlign: "left" }}>
+        The stores their gift card can come from. The amount stays exact.
+      </p>
+      {prompt ? (
+        <p className="field-prompt" data-testid="pool-prompt">
+          Pick one brand pool to continue.
+        </p>
+      ) : null}
       <div className={highlight ? "grid-2 nudge" : "grid-2"}>
         {VIBES.map((item) => (
           <button
@@ -521,6 +609,7 @@ function Pools({
               setGuard(null);
               setEditing(false);
               setExactOpen(false);
+              onPicked?.();
               void onSave({ poolKey: item.key, exactBrandSlug: null });
               void fetch("/api/analytics", {
                 method: "POST",
@@ -529,6 +618,7 @@ function Pools({
               });
             }}
           >
+            {pool === item.key ? <i className="picked">✓</i> : null}
             <b>{item.name}</b>
             <span>{item.blurb}</span>
           </button>
@@ -541,6 +631,7 @@ function Pools({
           aria-expanded={exactOpen}
           onClick={() => setExactOpen((open) => !open)}
         >
+          {exact ? <i className="picked">✓</i> : null}
           <b>I know exactly what they want</b>
           <span>{exact ? exact.displayName : "One brand. No swap after you pay."}</span>
         </button>
@@ -561,6 +652,7 @@ function Pools({
                 style={{ background: brand.tileBackground, color: brand.tileColor }}
                 onClick={() => {
                   setGuard(null);
+                  onPicked?.();
                   void onSave({ exactBrandSlug: brand.slug, poolKey: null });
                 }}
               >
@@ -582,7 +674,7 @@ function Pools({
             {editing ? "Hide brands" : "Edit brands"}
           </button>
           <p className="fine" style={{ textAlign: "left" }}>
-            {left} brands in this vibe. At least 3 stay.
+            {left} brands in this pool. At least 3 stay.
           </p>
           {editing ? (
             <div className="row" id="brand-editor">
@@ -734,6 +826,10 @@ function Extras({ state, onSave }: { state: DraftShape["state"] | undefined; onS
         chosen={chosen}
         hasPetPhoto={Boolean(state?.hasPetPhoto)}
         recipientName={state?.recipientFirstName}
+        giftCents={state?.amountCents}
+        trailerStyle={state?.trailerStyle}
+        favoriteMovie={state?.favoriteMovie}
+        onTrailerStyle={(trailerStyle) => void onSave({ trailerStyle })}
         onBundle={(name) => {
           if (name === "classic") return;
           bundle(name);
@@ -741,6 +837,7 @@ function Extras({ state, onSave }: { state: DraftShape["state"] | undefined; onS
         selectedAddons={visible}
         onToggle={toggle}
       />
+      <AddonFields state={state} selected={selected} onSave={onSave} />
       {showPet ? <PetPrompt included={Boolean(state?.hasPetPhoto && selected.has("pet"))} legend={chosen === "legend"} onFile={attachPet} onSkip={skipPet} /> : null}
     </div>
   );
@@ -758,11 +855,13 @@ function PetPrompt({
   onSkip: () => void;
 }) {
   const [label, setLabel] = useState(included ? "Pet photo added" : "Add a pet photo");
-  const priceLine = legend ? "Add a photo and Full Legend is $34. Skip and it stays $30." : "The pet extra is $10, and it needs a photo.";
+  const priceLine = legend
+    ? "100% digital. Add a pet photo and Full Legend is $34. Skip the photo and it stays $30."
+    : "100% digital. This is an on-screen clip, and it needs one pet photo.";
   return (
     <div className="pet-prompt">
-      <p className="kicker">Pet photo</p>
-      <p>{included ? "Photo added. Full Legend includes the pet hand-off." : priceLine}</p>
+      <p className="kicker">Pet photo · on-screen video</p>
+      <p>{included ? "Photo added. Their pet walks onto the phone with the scratch card." : priceLine}</p>
       <label className="btn-ghost btn-block">
         {label}
         <input
@@ -786,14 +885,118 @@ function PetPrompt({
   );
 }
 
-function Names({ state, onSave }: { state: DraftShape["state"] | undefined; onSave: (patch: Record<string, unknown>) => Promise<DraftShape> }) {
+function AddonFields({
+  state,
+  selected,
+  onSave,
+}: {
+  state: DraftShape["state"] | undefined;
+  selected: Set<string>;
+  onSave: (patch: Record<string, unknown>) => Promise<DraftShape>;
+}) {
+  const song = selected.has("song");
+  const announcer = selected.has("announcer");
+  const trailer = selected.has("trailer");
+  const pet = selected.has("pet");
+  if (!song && !announcer && !trailer && !pet) return null;
+  return (
+    <div className="stack">
+      {song ? (
+        <div className="pet-prompt">
+          <p className="kicker">For the song</p>
+          <label className="field">
+            <span>Music style</span>
+            <input data-testid="song-style" maxLength={80} value={state?.songStyle ?? ""} placeholder="Pop anthem" onChange={(event) => void onSave({ songStyle: event.target.value })} />
+          </label>
+          <label className="field">
+            <span>2–3 inside jokes or details</span>
+            <textarea data-testid="song-facts" rows={3} maxLength={240} value={(state?.songFacts ?? []).join("\n")} onChange={(event) => void onSave({ songFacts: event.target.value.split("\n").slice(0, 5) })} />
+          </label>
+        </div>
+      ) : null}
+      {announcer ? (
+        <div className="pet-prompt">
+          <p className="kicker">For the announcer</p>
+          <label className="field">
+            <span>Nickname or pronunciation</span>
+            <input data-testid="hype-name" maxLength={80} value={state?.announcerPronounce ?? ""} onChange={(event) => void onSave({ announcerPronounce: event.target.value })} />
+          </label>
+          <label className="field">
+            <span>One hype line</span>
+            <input data-testid="hype-line" maxLength={80} value={state?.hypeLine ?? ""} placeholder="Survived finals week" onChange={(event) => void onSave({ hypeLine: event.target.value })} />
+          </label>
+        </div>
+      ) : null}
+      {trailer ? (
+        <div className="pet-prompt">
+          <p className="kicker">For the trailer</p>
+          <div className="row">
+            {TRAILER_STYLES.map((style) => (
+              <button
+                key={style.id}
+                className="choice"
+                type="button"
+                aria-pressed={(state?.trailerStyle || "action") === style.id}
+                onClick={() => void onSave({ trailerStyle: style.id })}
+              >
+                {style.label}
+              </button>
+            ))}
+          </div>
+          <label className="field">
+            <span>Or type a movie they love</span>
+            <input data-testid="favorite-movie" maxLength={80} value={state?.favoriteMovie ?? ""} onChange={(event) => void onSave({ favoriteMovie: event.target.value })} />
+          </label>
+          <label className="btn-ghost btn-block">
+            Photo of them
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              data-testid="trailer-photo"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                const body = new FormData();
+                body.set("photo", file);
+                body.set("purpose", "trailer");
+                void fetch("/api/draft/photo", { method: "POST", body });
+              }}
+            />
+          </label>
+        </div>
+      ) : null}
+      {pet ? (
+        <label className="field">
+          <span>Pet&apos;s name</span>
+          <input data-testid="pet-name" maxLength={40} value={state?.petName ?? ""} onChange={(event) => void onSave({ petName: event.target.value })} />
+        </label>
+      ) : null}
+    </div>
+  );
+}
+
+function Names({
+  state,
+  prompt,
+  onSave,
+}: {
+  state: DraftShape["state"] | undefined;
+  prompt?: boolean;
+  onSave: (patch: Record<string, unknown>) => Promise<DraftShape>;
+}) {
   const [more, setMore] = useState(false);
   const occasions = more ? OCCASIONS : PRIMARY_OCCASIONS;
   const named = state?.recipientFirstName?.trim() ?? "";
   const noteLabel = named ? `${named} sees it before the scratch` : "They see it before the scratch";
   return (
     <div className="stack">
-      <div className="name-row" id="send-names">
+      {prompt && (!state?.recipientFirstName?.trim() || !state?.giverName?.trim()) ? (
+        <p className="field-prompt" data-testid="names-prompt">
+          Add both first names. Theirs goes on the card. Yours signs it.
+        </p>
+      ) : null}
+      <div className={prompt ? "name-row nudge" : "name-row"} id="send-names">
         <label className="field">
           <span>Their first name</span>
           <input

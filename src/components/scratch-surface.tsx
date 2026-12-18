@@ -68,11 +68,13 @@ export function ScratchSurface({
   onReveal,
   onProgress,
   testId = "scratch-canvas",
+  resetKey = 0,
 }: {
   onPoints?: (points: StrokePoint[]) => void;
   onReveal?: () => void;
   onProgress?: (ratio: number) => void;
   testId?: string;
+  resetKey?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gridRef = useRef(createScratchGrid());
@@ -85,6 +87,9 @@ export function ScratchSurface({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    gridRef.current = createScratchGrid();
+    revealed.current = false;
+    lastPoint.current = null;
     let frame = 0;
     const draw = () => {
       const rect = canvas.getBoundingClientRect();
@@ -101,7 +106,7 @@ export function ScratchSurface({
     };
     draw();
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [resetKey]);
 
   useEffect(() => {
     return () => document.documentElement.classList.remove("is-scratching");
@@ -175,6 +180,7 @@ export function ScratchSurface({
       ref={canvasRef}
       data-testid={testId}
       aria-label="Scratch the foil"
+      style={{ touchAction: "none" }}
       onPointerDown={(event) => {
         drawing.current = true;
         document.documentElement.classList.add("is-scratching");

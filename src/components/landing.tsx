@@ -129,7 +129,7 @@ function HowItWorks() {
   const steps = [
     {
       title: "Pick the mystery gift card",
-      body: "$25, $50, or $100, plus a brand vibe. The amount is exact. The brand is the surprise.",
+      body: "$25, $50, or $100, plus a brand pool. The amount is exact. The brand is the surprise.",
     },
     {
       title: "Add funny extras",
@@ -202,7 +202,7 @@ function BrandPools() {
       <p className="kicker">{BRANDS.length} brands · text names, no logos</p>
       <h2>You approve the pool.</h2>
       <p className="lede">
-        Pick a vibe, then cross off brands they would not use. At least 3 stay, so the draw still has a surprise. Or lock one brand if you already know.
+        Pick a brand pool, then cross off brands they would not use. At least 3 stay, so the draw still has a surprise. Or lock one brand if you already know.
       </p>
       <div className="pool-list" style={{ marginTop: 14 }}>
         {named.map((pool) => {

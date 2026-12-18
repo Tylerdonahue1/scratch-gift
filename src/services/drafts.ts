@@ -28,6 +28,9 @@ export interface DraftState {
   songFacts: string[];
   songStyle: string;
   announcerPronounce: string;
+  hypeLine: string;
+  trailerStyle: string;
+  favoriteMovie: string;
   deliveryMode: "giver_shares" | "email_at_time";
   openAt: string | null;
   recipientTz: string;
@@ -56,6 +59,9 @@ export interface DraftPatch {
   songFacts?: string[];
   songStyle?: string;
   announcerPronounce?: string;
+  hypeLine?: string;
+  trailerStyle?: string;
+  favoriteMovie?: string;
   deliveryMode?: "giver_shares" | "email_at_time";
   openAt?: string | null;
   recipientTz?: string;
@@ -103,6 +109,9 @@ export function emptyDraft(): DraftState {
     songFacts: [],
     songStyle: "",
     announcerPronounce: "",
+    hypeLine: "",
+    trailerStyle: "",
+    favoriteMovie: "",
     deliveryMode: "giver_shares",
     openAt: null,
     recipientTz: "America/Los_Angeles",
@@ -150,6 +159,9 @@ export function parseDraftState(value: unknown): DraftState {
   base.songFacts = stringList(record.songFacts);
   if (typeof record.songStyle === "string") base.songStyle = record.songStyle;
   if (typeof record.announcerPronounce === "string") base.announcerPronounce = record.announcerPronounce;
+  if (typeof record.hypeLine === "string") base.hypeLine = record.hypeLine;
+  if (typeof record.trailerStyle === "string") base.trailerStyle = record.trailerStyle;
+  if (typeof record.favoriteMovie === "string") base.favoriteMovie = record.favoriteMovie;
   if (record.deliveryMode === "email_at_time") base.deliveryMode = "email_at_time";
   if (typeof record.openAt === "string" || record.openAt === null) base.openAt = (record.openAt as string | null) ?? null;
   if (typeof record.recipientTz === "string") base.recipientTz = record.recipientTz;
@@ -230,13 +242,16 @@ export function applyPatch(state: DraftState, patch: DraftPatch, hooks: boolean)
   if (patch.bundle) next.addons = addonsForBundle(patch.bundle, next.hasPetPhoto);
   else if (patch.addons) next.addons = ADDON_KEYS.filter((key) => patch.addons?.includes(key));
   if (!next.hasPetPhoto) next.addons = next.addons.filter((key) => key !== "pet");
-  const personal = [patch.petName, patch.songStyle, patch.announcerPronounce, ...(patch.songFacts ?? [])].filter(
+  const personal = [patch.petName, patch.songStyle, patch.announcerPronounce, patch.hypeLine, patch.trailerStyle, patch.favoriteMovie, ...(patch.songFacts ?? [])].filter(
     (item): item is string => typeof item === "string",
   );
   if (!textsOk(personal)) return { state, error: "note_blocked" };
   if (patch.petName !== undefined) next.petName = patch.petName.trim().slice(0, 40);
   if (patch.songStyle !== undefined) next.songStyle = patch.songStyle.trim().slice(0, 80);
   if (patch.announcerPronounce !== undefined) next.announcerPronounce = patch.announcerPronounce.trim().slice(0, 80);
+  if (patch.hypeLine !== undefined) next.hypeLine = patch.hypeLine.trim().slice(0, 80);
+  if (patch.trailerStyle !== undefined) next.trailerStyle = patch.trailerStyle.trim().slice(0, 40);
+  if (patch.favoriteMovie !== undefined) next.favoriteMovie = patch.favoriteMovie.trim().slice(0, 80);
   if (patch.songFacts) next.songFacts = patch.songFacts.map((fact) => fact.trim().slice(0, 80)).slice(0, 5);
   if (patch.deliveryMode) next.deliveryMode = patch.deliveryMode;
   if (patch.openAt !== undefined) next.openAt = patch.openAt;
@@ -265,7 +280,7 @@ export function validateDraft(state: DraftState, now: Date): string | null {
   if (!state.poolKey && !state.exactBrandSlug) return "choose_pool";
   if (!cleanName(state.recipientFirstName) || !cleanName(state.giverName)) return "need_name";
   if (state.note && !moderateText(state.note).allowed) return "note_blocked";
-  if (!textsOk([state.petName, state.songStyle, state.announcerPronounce, ...state.songFacts])) return "note_blocked";
+  if (!textsOk([state.petName, state.songStyle, state.announcerPronounce, state.hypeLine, state.trailerStyle, state.favoriteMovie, ...state.songFacts])) return "note_blocked";
   if (state.addons.includes("pet") && !state.hasPetPhoto) return "need_pet_photo";
   if (state.addons.includes("pet") && !state.photoConsent) return "need_consent";
   if (state.deliveryMode === "email_at_time" && !isEmail(state.recipientEmail)) return "need_email";
