@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "A sealed scratch gift";
+export const alt = "A sealed Plot Twist";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

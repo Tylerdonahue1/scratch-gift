@@ -323,7 +323,7 @@ export function Landing() {
     <main className="app dark landing">
       <div className={pastHero && !closeVisible ? "screen landing-screen has-sticky" : "screen landing-screen"}>
         <header className="topbar">
-          <p className="wordmark">scratch·gift</p>
+          <p className="wordmark">plot·twist</p>
           <p className="kicker">{late ? "Too late to ship? Send a scratch." : "No app · text a link"}</p>
         </header>
         <section className="hero-grid" ref={heroRef}>
@@ -380,6 +380,7 @@ export function Landing() {
           <p className="kicker">Ready</p>
           <h2>Send one they have to scratch.</h2>
           <p className="lede">You will have a private link as soon as checkout finishes. Text it. They do the rest.</p>
+          <p className="fine">plottwist.gift</p>
           <Link className="btn btn-block" href={SEND_HREF} style={{ marginTop: 16 }}>
             Send a Mystery Gift Card · from $40
           </Link>

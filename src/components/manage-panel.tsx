@@ -67,8 +67,8 @@ export function ManagePanel({ token, initial, qrDataUrl }: { token: string; init
 
   async function shareLink() {
     const payload = {
-      title: `A scratch for ${view.recipientFirstName}`,
-      text: `${view.giverName} sent a scratch gift.`,
+      title: `A Plot Twist for ${view.recipientFirstName}`,
+      text: `${view.giverName} sent a Plot Twist.`,
       url: view.giftUrl,
     };
     if (typeof navigator.share === "function") {
@@ -90,7 +90,7 @@ export function ManagePanel({ token, initial, qrDataUrl }: { token: string; init
       <div className="screen" data-gift-id={view.giftId}>
         <div className="grow">
           <header className="topbar">
-            <p className="wordmark">scratch·gift</p>
+            <p className="wordmark">plot·twist</p>
             <p className="kicker">{view.status}</p>
           </header>
           <h1>It&apos;s ready.</h1>

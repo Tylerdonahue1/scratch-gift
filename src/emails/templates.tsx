@@ -109,9 +109,9 @@ export function emailCopy(template: string, props: EmailProps): Copy {
       };
     case "recipient_gift":
       return {
-        subject: `${props.giverName ?? "Someone"} sent you something to scratch`,
+        subject: `${props.giverName ?? "Someone"} sent you a Plot Twist`,
         preview: "It's sealed until you scratch",
-        lines: [`${props.giverName ?? "Someone"} sent you something to scratch.`, `Open it here: ${props.giftUrl ?? ""}`],
+        lines: [`${props.giverName ?? "Someone"} sent you a Plot Twist.`, `Open it here: ${props.giftUrl ?? ""}`],
       };
     case "recipient_reminder":
       return {
@@ -144,12 +144,12 @@ export function emailCopy(template: string, props: EmailProps): Copy {
       };
     case "admin_digest":
       return {
-        subject: "Scratch Gift admin alert",
+        subject: "Plot Twist admin alert",
         preview: "Something needs a person",
         lines: [props.note ?? "An alert is waiting.", props.manageUrl ?? ""],
       };
     default:
-      return { subject: "Scratch Gift", preview: "Scratch Gift", lines: ["Scratch Gift"] };
+      return { subject: "Plot Twist", preview: "Plot Twist", lines: ["Plot Twist"] };
   }
 }
 

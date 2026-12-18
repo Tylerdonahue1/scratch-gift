@@ -10,10 +10,11 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
   const { token } = await params;
   const sql = await getDb();
   const sealed = await sealedView(sql, token, new Date());
-  const title = sealed ? `${sealed.giverName} sent you something to scratch` : "A sealed scratch gift";
+  const title = sealed ? `${sealed.giverName} sent you a Plot Twist` : "A sealed Plot Twist";
   return {
     title,
     description: "Tap to open. It's sealed until you scratch.",
+    openGraph: { title, siteName: "Plot Twist" },
     robots: { index: false, follow: false },
   };
 }

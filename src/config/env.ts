@@ -143,7 +143,7 @@ export function loadEnv(source: EnvSource): AppEnv {
     spendCapOtherCents: integer(source, "SPEND_CAP_OTHER_CENTS", 0),
     openaiApiKey: read(source, "OPENAI_API_KEY"),
     resendApiKey: read(source, "RESEND_API_KEY"),
-    resendFromEmail: read(source, "RESEND_FROM_EMAIL") ?? "Scratch Gift <gifts@scratch.link>",
+    resendFromEmail: read(source, "RESEND_FROM_EMAIL") ?? "Plot Twist <gifts@scratch.link>",
     resendWebhookSecret: read(source, "RESEND_WEBHOOK_SECRET"),
     metaPixelId: read(source, "META_PIXEL_ID"),
     metaCapiToken: read(source, "META_CAPI_TOKEN"),

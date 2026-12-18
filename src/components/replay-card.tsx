@@ -10,7 +10,7 @@ export function ReplayCard() {
     <main className="app dark">
       <div className="screen">
         <div className="grow">
-          <p className="wordmark">scratch·gift</p>
+          <p className="wordmark">plot·twist</p>
           <p className="kicker">Replay · no camera</p>
           <h1>Someone got scratched.</h1>
           <p className="lede">Your turn. Scratch it and see the motion they felt. No names, no amount, no code.</p>

@@ -168,7 +168,7 @@ export function RecipientFlow({ token, sealed }: { token: string; sealed: Sealed
       <div className="screen">
         <div className="grow">
           <header className="topbar">
-            <p className="wordmark">scratch·gift</p>
+            <p className="wordmark">plot·twist</p>
             {phase === "code" || phase === "wrapping" || phase === "failed" || phase === "beat" ? (
               <span />
             ) : (
@@ -347,7 +347,7 @@ function SealedCard({ giver, name }: { giver: string; name: string }) {
       <h1>For {name}.</h1>
       <div className="sealed-card holo">
         <p className="card-meta">Sealed · do not peek</p>
-        <strong>Scratch gift</strong>
+        <strong>Plot Twist</strong>
       </div>
     </div>
   );

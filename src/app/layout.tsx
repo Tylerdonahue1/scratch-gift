@@ -18,8 +18,13 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   ...(giftLinkBase ? { metadataBase: new URL(giftLinkBase) } : {}),
-  title: "Scratch Gift",
-  description: "A digital mystery gift card wrapped in a scratch-off.",
+  title: "Plot Twist",
+  description: "The last-minute gift card that doesn't feel last-minute.",
+  openGraph: {
+    title: "Plot Twist",
+    description: "Send a mystery gift card by text. They scratch the foil on their phone to reveal the brand.",
+    siteName: "Plot Twist",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

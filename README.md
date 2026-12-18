@@ -1,4 +1,4 @@
-# Scratch Gift
+# Plot Twist
 
 A mobile-first web app for a digital mystery gift card wrapped in a scratch-off. Someone buys a card, shares a private link, and the recipient scratches, sees the brand, and claims a code.
 
